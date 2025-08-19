@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}הרשמה - Communication LTD{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+    <div class="card-header">
+        <i class="bi bi-person-plus-fill fs-3 mb-2"></i>
+        <h3>הרשמה למערכת</h3>
+        <p class="mb-0 opacity-75">Communication LTD</p>
+    </div>
+
+    <div class="card-body">
+        <div class="password-requirements">
+            <h6><i class="bi bi-shield-check"></i> דרישות סיסמא:</h6>
+            <ul>
+                <li>לפחות 8 תווים</li>
+                <li>אות גדולה באנגלית</li>
+                <li>אות קטנה באנגלית</li>
+                <li>מספר אחד לפחות</li>
+                <li>תו מיוחד (!@#$%^&* וכו')</li>
+            </ul>
+        </div>
+
+        <form method="POST">
+            <div class="mb-3">
+                <label for="username" class="form-label">שם משתמש</label>
+                <input type="text" class="form-control" id="username" name="username" required
+                       placeholder="הזן שם משתמש" value="{{ request.form.username if request.form.username }}">
+            </div>
+
+            <div class="mb-3">
+                <label for="email" class="form-label">כתובת מייל</label>
+                <input type="email" class="form-control" id="email" name="email" required
+                       placeholder="הזן כתובת מייל" value="{{ request.form.email if request.form.email }}">
+            </div>
+
+            <div class="mb-3">
+                <label for="password" class="form-label">סיסמא</label>
+                <div class="position-relative">
+                    <input type="password" class="form-control" id="password" name="password" required
+                           placeholder="הזן סיסמא">
+                    <button type="button" class="btn btn-sm position-absolute end-0 top-50 translate-middle-y me-2"
+                            onclick="togglePassword('password')" style="border: none; background: none;">
+                        <i class="bi bi-eye" id="password-icon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label for="confirm_password" class="form-label">אימות סיסמא</label>
