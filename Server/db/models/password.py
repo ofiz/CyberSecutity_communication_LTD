@@ -2,8 +2,7 @@ from __future__ import annotations
 from datetime import datetime, UTC
 from typing import List, Optional
 from sqlmodel import SQLModel, Field, Relationship
-from sqlmodel import Column, Integer, String, DateTime, Boolean, UniqueConstraint
-from sqlmodel.dialects.mysql import JSON
+from sqlmodel import Column, Integer, String, DateTime, Boolean, UniqueConstraint, text
 
 class Password(SQLModel, table=True):
     __tablename__ = "passwords"
