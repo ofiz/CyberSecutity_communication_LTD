@@ -44,18 +44,18 @@
         </div>
     </div>
 
-    <div class="col-lg-4 mb-4">
-        <div class="dashboard-card h-100">
-            <div class="card-body text-center">
-                <i class="bi bi-box-arrow-left fs-2 text-danger mb-3"></i>
-                <h5>התנתקות</h5>
-                <p class="text-muted mb-3">צא מהמערכת</p>
-                <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">
-                    <i class="bi bi-power"></i> התנתק
-                </a>
-            </div>
-        </div>
-    </div>
+<!--    <div class="col-lg-4 mb-4">-->
+<!--        <div class="dashboard-card h-100">-->
+<!--            <div class="card-body text-center">-->
+<!--                <i class="bi bi-box-arrow-left fs-2 text-danger mb-3"></i>-->
+<!--                <h5>התנתקות</h5>-->
+<!--                <p class="text-muted mb-3">צא מהמערכת</p>-->
+<!--                <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">-->
+<!--                    <i class="bi bi-power"></i> התנתק-->
+<!--                </a>-->
+<!--            </div>-->
+<!--        </div>-->
+<!--    </div>-->
 </div>
 
 <!-- Recent Customers -->
@@ -100,4 +100,27 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    {% if customer[
+                                    {% if customer[2] %}
+                                        {{ customer[2] }}
+                                    {% else %}
+                                        <span class="text-muted">לא צוין</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if customer[3] %}
+                                        {{ customer[3] }}
+                                    {% else %}
+                                        <span class="text-muted">לא צוין</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
