@@ -1,12 +1,10 @@
-# Server/main.py
 from __future__ import annotations
-
 # FastAPI core
 from fastapi import FastAPI, Depends, HTTPException, status, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-# DB / ORM
+# DB
 from sqlmodel import Session, select
 from Server.db.session import get_session
 
@@ -21,7 +19,7 @@ import os, hmac, hashlib
 from pydantic import BaseModel, EmailStr
 
 
-# ---------- Security helpers (short & focused) ----------
+# ---------- Security helpers  ----------
 
 def _hash_password(password: str, salt: bytes | None = None) -> tuple[str, str]:
     """Return (digest_hex, salt_hex) using HMAC-SHA256."""
@@ -36,7 +34,7 @@ def _verify_password(password: str, digest_hex: str, salt_hex: str) -> bool:
     return hmac.compare_digest(calc, digest_hex)
 
 
-# ---------- Pydantic request/response schemas ----------
+# ---------- Pydantic request ----------
 
 class RegisterIn(BaseModel):
     username: str

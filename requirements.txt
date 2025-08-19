@@ -4,3 +4,4 @@ fastapi
 cryptography
 sqlmodel
 bcrypt
+pydantic
