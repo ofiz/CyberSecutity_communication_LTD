@@ -1,4 +1,5 @@
 from __future__ import annotations
+import logging
 # FastAPI core
 from fastapi import FastAPI, Depends, HTTPException, status, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -74,51 +75,85 @@ app.add_middleware(
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    """Minimal security headers."""
+    """Adds minimal security headers (helps reduce XSS and Clickjacking risk)."""
     res = await call_next(request)
+
+    # Prevent MIME type sniffing → reduces XSS risk
     res.headers["X-Content-Type-Options"] = "nosniff"
+
+    # Prevent loading in <iframe> → mitigates Clickjacking
     res.headers["X-Frame-Options"] = "DENY"
+
+    # Hide referrer info → prevents sensitive data leaks
     res.headers["Referrer-Policy"] = "no-referrer"
+
     return res
 
+# --- logger init ---
+logger = logging.getLogger("app")
+if not logger.handlers:  # avoid duplicate handlers in reloads
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s"
+    )
+
+# --- global exception handler ---
+# --- global exception handler ---
 @app.exception_handler(Exception)
 async def unhandled_exc_handler(request: Request, exc: Exception):
-    """Hide internals; log server-side (TODO)."""
+    """Hide details from client; log server-side."""
+    client_ip = request.client.host if request.client else "unknown"
+    path = request.url.path
+    method = request.method
+
+    # Log message + stack trace + the exception object
+    logger.error(
+        "Unhandled error: %s %s from %s",
+        method, path, client_ip,
+        exc_info=exc
+    )
+
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
 
 @app.get("/health", tags=["meta"])
 def health():
     return {"status": "ok"}
 
 
-# ---------- Auth endpoints (per spec: register & login) ----------
+# ---------- Auth endpoints (register & login) ----------
 
-@app.post("/api/v1/auth/register", tags=["auth"])
+@app.post("/api/v1/auth/register", tags=["auth"])  # User registration endpoint
 def register(data: RegisterIn, db: Session = Depends(get_session)):
-    # Unique username/email
+    # Check if username/email already exists
     if db.exec(select(User).where(User.username == data.username)).first():
         raise HTTPException(status_code=400, detail="Username already exists")
     if db.exec(select(User).where(User.email == data.email)).first():
         raise HTTPException(status_code=400, detail="Email already exists")
 
+    # Hash password + store salt
     digest, salt_hex = _hash_password(data.password)
     user = User(username=data.username, email=str(data.email), pwd_hash=digest, pwd_salt=salt_hex)
     db.add(user)
     db.commit()
     db.refresh(user)
 
-    # Audit event
+    # Audit event (CREATE_USER)
     db.add(UserEvent(user_id=user.id, event_type=UserEventType.CREATE_USER, description="User registered"))
     db.commit()
 
     return {"id": user.id, "username": user.username, "email": user.email}
 
-@app.post("/api/v1/auth/login", tags=["auth"])
+
+@app.post("/api/v1/auth/login", tags=["auth"])  # User login endpoint
 def login(data: LoginIn, db: Session = Depends(get_session)):
+    # Find user by username
     user = db.exec(select(User).where(User.username == data.username)).first()
+
+    # Verify password with stored hash + salt
     ok = bool(user) and _verify_password(data.password, user.pwd_hash, user.pwd_salt)
 
-    # Audit event (LOGIN / FAILED_LOGIN)
+    # Audit event (LOGIN or FAILED_LOGIN)
     evt = UserEventType.LOGIN if ok else UserEventType.FAILED_LOGIN
     db.add(UserEvent(user_id=user.id if user else None, event_type=evt))
     db.commit()
@@ -126,7 +161,7 @@ def login(data: LoginIn, db: Session = Depends(get_session)):
     if not ok:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
-    # NOTE: If you later add JWT, return it here.
+    # Future: return JWT instead
     return {"message": "login ok"}
 
 
@@ -134,40 +169,45 @@ def login(data: LoginIn, db: Session = Depends(get_session)):
 
 @app.post("/api/v1/customers", tags=["customers"])
 def create_customer(payload: CustomerCreateIn, db: Session = Depends(get_session)):
-    # Validate optional plan_id exists
+    # Validate plan_id if provided
     if payload.plan_id is not None:
         if not db.exec(select(Plan).where(Plan.id == payload.plan_id)).first():
             raise HTTPException(status_code=400, detail="plan_id not found")
 
+    # Create new customer object
     cust = Customer(
         full_name=payload.full_name,
         email=str(payload.email),
         phone=payload.phone,
         plan_id=payload.plan_id,
     )
-    db.add(cust)
-    db.commit()
-    db.refresh(cust)
-    return cust
+    db.add(cust)        # Add to session
+    db.commit()         # Commit transaction
+    db.refresh(cust)    # Refresh with DB values
+    return cust         # Return created customer
+
 
 @app.get("/api/v1/customers", tags=["customers"])
 def list_customers(db: Session = Depends(get_session)):
-    rows = db.exec(select(Customer)).all()
+    rows = db.exec(select(Customer)).all()  # Fetch all customers
     return rows
+
 
 @app.get("/api/v1/customers/{customer_id}", tags=["customers"])
 def get_customer(customer_id: int, db: Session = Depends(get_session)):
-    cust = db.get(Customer, customer_id)
+    cust = db.get(Customer, customer_id)  # Get by primary key
     if not cust:
         raise HTTPException(status_code=404, detail="Customer not found")
     return cust
 
+
 @app.put("/api/v1/customers/{customer_id}", tags=["customers"])
 def update_customer(customer_id: int, data: CustomerUpdateIn, db: Session = Depends(get_session)):
-    cust = db.get(Customer, customer_id)
+    cust = db.get(Customer, customer_id)  # Fetch customer
     if not cust:
         raise HTTPException(status_code=404, detail="Customer not found")
 
+    # Update fields only if provided
     if data.email is not None:
         cust.email = str(data.email)
     if data.full_name is not None:
@@ -181,16 +221,17 @@ def update_customer(customer_id: int, data: CustomerUpdateIn, db: Session = Depe
     if data.active is not None:
         cust.active = data.active
 
-    db.add(cust)
+    db.add(cust)        # Save changes
     db.commit()
     db.refresh(cust)
-    return cust
+    return cust         # Return updated customer
+
 
 @app.delete("/api/v1/customers/{customer_id}", tags=["customers"])
 def delete_customer(customer_id: int, db: Session = Depends(get_session)):
-    cust = db.get(Customer, customer_id)
+    cust = db.get(Customer, customer_id)  # Fetch customer
     if not cust:
         raise HTTPException(status_code=404, detail="Customer not found")
-    db.delete(cust)
-    db.commit()
+    db.delete(cust)     # Mark for deletion
+    db.commit()         # Commit delete
     return {"deleted": customer_id}

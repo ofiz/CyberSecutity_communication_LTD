@@ -5,3 +5,4 @@ cryptography
 sqlmodel
 bcrypt
 pydantic
+pymysql

@@ -3,7 +3,7 @@ from datetime import datetime, UTC
 from enum import Enum
 from typing import Optional
 from sqlmodel import SQLModel, Field, Relationship
-from sqlmodel import Column, String, Integer, DateTime, Text, Enum as SAEnum
+from sqlmodel import Column, String, Integer, DateTime, Text, Enum as SAEnum, text
 
 class UserEventType(str, Enum):
     CREATE_USER = "create_user"
