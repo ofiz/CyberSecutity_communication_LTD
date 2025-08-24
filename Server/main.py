@@ -66,8 +66,9 @@ class CustomerUpdateIn(BaseModel):
 
 app = FastAPI(title="CommunicationLTD", version="1.0.0", docs_url="/docs", redoc_url=None)
 
-init_db()
-
+@app.on_event("startup")
+def on_startup():
+    init_db()
 
 # CORS (lock this down in production)
 app.add_middleware(
