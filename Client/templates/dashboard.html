@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}לוח בקרה - Communication LTD{% endblock %}
+{% block title %}Dashboard - Communication LTD{% endblock %}
 
 {% block content %}
 <div class="row">
@@ -9,8 +9,8 @@
         <div class="dashboard-card">
             <div class="card-body text-center">
                 <i class="bi bi-person-circle fs-1 text-primary mb-3"></i>
-                <h2>שלום {{ session.username }}!</h2>
-                <p class="text-muted mb-0">ברוך הבא למערכת מידע Communication LTD</p>
+                <h2>Welcome {{ session.username }} !</h2>
+                <p class="text-muted mb-0">Welcome to - Communication LTD</p>
             </div>
         </div>
     </div>
@@ -22,40 +22,14 @@
         <div class="dashboard-card h-100">
             <div class="card-body text-center">
                 <i class="bi bi-person-plus fs-2 text-primary mb-3"></i>
-                <h5>הוספת לקוח חדש</h5>
-                <p class="text-muted mb-3">הוסף לקוח חדש למערכת</p>
-                <a href="{{ url_for('add_customer') }}" class="btn btn-primary">
-                    <i class="bi bi-plus-circle"></i> הוסף לקוח
+                <h5>Add new customer</h5>
+                <p class="text-muted mb-3">Add new customer</p>
+                <a href="{{ url_for('add-customer') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle"></i> Add new customer
                 </a>
             </div>
         </div>
     </div>
-
-    <div class="col-lg-4 mb-4">
-        <div class="dashboard-card h-100">
-            <div class="card-body text-center">
-                <i class="bi bi-key fs-2 text-warning mb-3"></i>
-                <h5>שינוי סיסמא</h5>
-                <p class="text-muted mb-3">עדכן את הסיסמא שלך</p>
-                <a href="{{ url_for('change_password') }}" class="btn btn-warning text-white">
-                    <i class="bi bi-shield-lock"></i> שנה סיסמא
-                </a>
-            </div>
-        </div>
-    </div>
-
-<!--    <div class="col-lg-4 mb-4">-->
-<!--        <div class="dashboard-card h-100">-->
-<!--            <div class="card-body text-center">-->
-<!--                <i class="bi bi-box-arrow-left fs-2 text-danger mb-3"></i>-->
-<!--                <h5>התנתקות</h5>-->
-<!--                <p class="text-muted mb-3">צא מהמערכת</p>-->
-<!--                <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">-->
-<!--                    <i class="bi bi-power"></i> התנתק-->
-<!--                </a>-->
-<!--            </div>-->
-<!--        </div>-->
-<!--    </div>-->
 </div>
 
 <!-- Recent Customers -->
@@ -66,19 +40,18 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <h5 class="mb-0">
-                        <i class="bi bi-people"></i> לקוחות אחרונים
+                        <i class="bi bi-people"></i>
                     </h5>
-                    <span class="badge bg-primary">{{ customers|length }} לקוחות</span>
+                    <span class="badge bg-primary">Number of Customers: {{ customers|length }}</span>
                 </div>
 
                 <div class="table-responsive">
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th><i class="bi bi-person"></i> שם לקוח</th>
-                                <th><i class="bi bi-envelope"></i> מייל</th>
-                                <th><i class="bi bi-telephone"></i> טלפון</th>
-                                <th><i class="bi bi-calendar"></i> נוסף בתאריך</th>
+                                <th><i class="bi bi-person"></i> Customer Name</th>
+                                <th><i class="bi bi-envelope"></i> Email</th>
+                                <th><i class="bi bi-telephone"></i> Phone Number</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -87,31 +60,19 @@
                                 <td>
                                     <div class="d-flex align-items-center">
                                         <i class="bi bi-person-circle text-primary me-2"></i>
-                                        <strong>{{ customer[0] }}</strong>
+                                        <strong>{{ customer.name }}</strong>
                                     </div>
                                 </td>
                                 <td>
-                                    {% if customer[1] %}
-                                        <a href="mailto:{{ customer[1] }}" class="text-decoration-none">
-                                            {{ customer[1] }}
-                                        </a>
-                                    {% else %}
-                                        <span class="text-muted">לא צוין</span>
-                                    {% endif %}
+                                    <span class="text-muted">
+                                        {{ customer.email if customer and customer.email else 'Undefined' }}
+                                    </span>
                                 </td>
                                 <td>
-                                    {% if customer[2] %}
-                                        {{ customer[2] }}
-                                    {% else %}
-                                        <span class="text-muted">לא צוין</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if customer[3] %}
-                                        {{ customer[3] }}
-                                    {% else %}
-                                        <span class="text-muted">לא צוין</span>
-                                    {% endif %}
+                                    <span class="text-muted">
+                                        {{ customer.phone if customer and customer.phone else 'Undefined' }}
+                                    </span>
+
                                 </td>
                             </tr>
                             {% endfor %}

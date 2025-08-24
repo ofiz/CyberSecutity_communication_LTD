@@ -3,30 +3,27 @@
 {% block title %}Add Customer{% endblock %}
 
 {% block content %}
-<h2>Add New Customer</h2>
+<div class="container mt-5" style="max-width: 600px;">
+    <h2 class="mb-4 text-center">Add New Customer</h2>
 
-<form method="post" action="/add-customer">
-    <div>
-        <label for="name">Name:</label>
-        <input type="text" id="name" name="name" placeholder="Enter customer name" required>
-    </div>
-    <div>
-        <label for="email">Email:</label>
-        <input type="email" id="email" name="email" placeholder="Enter email">
-    </div>
-    <div>
-        <label for="phone">Phone:</label>
-        <input type="text" id="phone" name="phone" placeholder="Enter phone number">
-    </div>
-    <div>
-        <label for="date">Join Date:</label>
-        <input type="date" id="date" name="date">
-    </div>
-    <button type="submit">Add Customer</button>
-</form>
+    {% if message %}
+        <div class="alert alert-success">{{ message }}</div>
+    {% endif %}
 
-{% if message %}
-    <p style="color: green;">{{ message }}</p>
-{% endif %}
-
+    <form method="post" action="/add-customer">
+        <div class="mb-3">
+            <label for="name" class="form-label">Name <span class="text-danger">*</span></label>
+            <input type="text" id="name" name="name" class="form-control" placeholder="Enter customer name" required>
+        </div>
+        <div class="mb-3">
+            <label for="email" class="form-label">Email</label>
+            <input type="email" id="email" name="email" class="form-control" placeholder="Enter email">
+        </div>
+        <div class="mb-3">
+            <label for="phone" class="form-label">Phone</label>
+            <input type="text" id="phone" name="phone" class="form-control" placeholder="Enter phone number">
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Add Customer</button>
+    </form>
+</div>
 {% endblock %}

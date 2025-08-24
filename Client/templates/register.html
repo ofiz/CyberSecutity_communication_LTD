@@ -1,51 +1,101 @@
 {% extends "base.html" %}
 
-{% block title %}הרשמה - Communication LTD{% endblock %}
+{% block title %}Register - Communication LTD{% endblock %}
 
 {% block content %}
 <div class="auth-card">
-    <div class="card-header">
-        <i class="bi bi-person-plus-fill fs-3 mb-2"></i>
-        <h3>הרשמה למערכת</h3>
+    <div class="card-header text-center">
+        <i class="bi bi-person-plus-fill fs-3 mb-2 text-primary"></i>
+        <h3>Create an Account</h3>
         <p class="mb-0 opacity-75">Communication LTD</p>
     </div>
 
     <div class="card-body">
-        <div class="password-requirements">
-            <h6><i class="bi bi-shield-check"></i> דרישות סיסמא:</h6>
+        <!-- Password Requirements -->
+        <div class="password-requirements mb-3">
+            <h6><i class="bi bi-shield-check"></i> Password Requirements:</h6>
             <ul>
-                <li>לפחות 8 תווים</li>
-                <li>אות גדולה באנגלית</li>
-                <li>אות קטנה באנגלית</li>
-                <li>מספר אחד לפחות</li>
-                <li>תו מיוחד (!@#$%^&* וכו')</li>
+                <li>At least 8 characters</li>
+                <li>One uppercase letter</li>
+                <li>One lowercase letter</li>
+                <li>At least one number</li>
+                <li>One special character (!@#$%^&* etc.)</li>
             </ul>
         </div>
 
-        <form method="POST">
+        <!-- Registration Form -->
+        <form method="POST" action="/register">
+            <!-- Username -->
             <div class="mb-3">
-                <label for="username" class="form-label">שם משתמש</label>
+                <label for="username" class="form-label">Username</label>
                 <input type="text" class="form-control" id="username" name="username" required
-                       placeholder="הזן שם משתמש" value="{{ request.form.username if request.form.username }}">
+                       placeholder="Enter username" value="{{ request.form.username if request.form.username }}">
             </div>
 
+            <!-- Email -->
             <div class="mb-3">
-                <label for="email" class="form-label">כתובת מייל</label>
+                <label for="email" class="form-label">Email Address</label>
                 <input type="email" class="form-control" id="email" name="email" required
-                       placeholder="הזן כתובת מייל" value="{{ request.form.email if request.form.email }}">
+                       placeholder="Enter email" value="{{ request.form.email if request.form.email }}">
             </div>
 
+            <!-- Password -->
             <div class="mb-3">
-                <label for="password" class="form-label">סיסמא</label>
+                <label for="password" class="form-label">Password</label>
                 <div class="position-relative">
                     <input type="password" class="form-control" id="password" name="password" required
-                           placeholder="הזן סיסמא">
+                           placeholder="Enter password">
                     <button type="button" class="btn btn-sm position-absolute end-0 top-50 translate-middle-y me-2"
-                            onclick="togglePassword('password')" style="border: none; background: none;">
+                            onclick="togglePassword('password', 'password-icon')"
+                            style="border: none; background: none;">
                         <i class="bi bi-eye" id="password-icon"></i>
                     </button>
                 </div>
             </div>
 
+            <!-- Confirm Password -->
             <div class="mb-4">
-                <label for="confirm_password" class="form-label">אימות סיסמא</label>
+                <label for="confirm_password" class="form-label">Confirm Password</label>
+                <div class="position-relative">
+                    <input type="password" class="form-control" id="confirm_password" name="confirm_password" required
+                           placeholder="Re-enter password">
+                    <button type="button" class="btn btn-sm position-absolute end-0 top-50 translate-middle-y me-2"
+                            onclick="togglePassword('confirm_password', 'confirm-password-icon')"
+                            style="border: none; background: none;">
+                        <i class="bi bi-eye" id="confirm-password-icon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Submit -->
+            <div class="d-grid">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-person-check"></i> Register
+                </button>
+            </div>
+        </form>
+
+        <!-- Links -->
+        <div class="mt-3 text-center">
+            <a href="/login" class="text-decoration-none">Already have an account? Login</a>
+        </div>
+    </div>
+</div>
+
+<!-- Toggle Password Script -->
+<script>
+function togglePassword(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    if (input.type === "password") {
+        input.type = "text";
+        icon.classList.remove("bi-eye");
+        icon.classList.add("bi-eye-slash");
+    } else {
+        input.type = "password";
+        icon.classList.remove("bi-eye-slash");
+        icon.classList.add("bi-eye");
+    }
+}
+</script>
+{% endblock %}
