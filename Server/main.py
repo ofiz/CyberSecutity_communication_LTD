@@ -7,13 +7,13 @@ from fastapi.responses import JSONResponse
 
 # DB
 from sqlmodel import Session, select
-from Server.db.session import get_session
+from db.session import get_session
 
 # Models
-from Server.db.models.user import User
-from Server.db.models.customer import Customer
-from Server.db.models.plan import Plan
-from Server.db.models.user_event import UserEvent, UserEventType
+from db.models.user import User
+from db.models.customer import Customer
+from db.models.plan import Plan
+from db.models.user_event import UserEvent, UserEventType
 
 # Password policy & hashing (HMAC-SHA256 + salt as per spec)
 import os, hmac, hashlib

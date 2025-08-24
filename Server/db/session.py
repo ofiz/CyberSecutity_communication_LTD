@@ -1,6 +1,6 @@
 from os import getenv
 from sqlmodel import Session, SQLModel, create_engine
-import Server.db.base
+import db.base
 
 # Example: mysql+pymysql://user:pass@localhost:3306/communication_ltd?charset=utf8mb4
 DATABASE_URL = getenv(

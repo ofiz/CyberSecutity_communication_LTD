@@ -2,14 +2,16 @@ version: '3.8'
 
 services:
   app:
-    build: ..
+    build:
+      context: ./Server
+      dockerfile: Dockerfile
     container_name: my-app
     ports:
       - "8000:8000"
     depends_on:
       - db
     volumes:
-      - ./config:/app/config
+      - ./Server/config:/config
 
   db:
     image: mysql:lts
@@ -20,8 +22,8 @@ services:
       MYSQL_USER: my_user
       MYSQL_PASSWORD: my_password
     ports:
-      - "3306:3306"
-      - "33060:33060"
+      - "3307:3306"   # map container 3306 → host 3307
+      - "33061:33060" # map container 33060 → host 33061
     volumes:
       - db-data:/var/lib/mysql
 
