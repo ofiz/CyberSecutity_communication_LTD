@@ -5,7 +5,7 @@ import db.base
 # Example: mysql+pymysql://user:pass@localhost:3306/communication_ltd?charset=utf8mb4
 DATABASE_URL = getenv(
     "DATABASE_URL",
-    "mysql+pymysql://user:pass@localhost:3306/CommunicationLTD?charset=utf8",
+    "mysql+pymysql://user:pass@localhost:3307/CommunicationLTD?charset=utf8",
 )
 
 def get_sqlite_engine(filename: str):
@@ -23,8 +23,8 @@ def get_mysql_engine(url: str, username: str, password: str, database: str):
     SQLModel.metadata.create_all(mysql_engine)
     return mysql_engine
 
-engine = get_sqlite_engine("../config/database.sqlite")
-# engine = get_mysql_engine("localhost:3306", "root", "1234", "CommunicationLTD")
+#engine = get_sqlite_engine("../config/database.sqlite")
+engine = get_mysql_engine("127.0.0.1:3307", "my_user", "my_password", "CommunicationLTD")
 
 
 def get_session():

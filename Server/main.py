@@ -7,7 +7,9 @@ from fastapi.responses import JSONResponse
 
 # DB
 from sqlmodel import Session, select
-from db.session import get_session
+from db.session import get_session, init_db
+from db.session import engine
+from db import base  # this will import all models so SQLModel knows about them
 
 # Models
 from db.models.user import User
@@ -63,6 +65,9 @@ class CustomerUpdateIn(BaseModel):
 # ---------- App instance & middleware ----------
 
 app = FastAPI(title="CommunicationLTD", version="1.0.0", docs_url="/docs", redoc_url=None)
+
+init_db()
+
 
 # CORS (lock this down in production)
 app.add_middleware(
