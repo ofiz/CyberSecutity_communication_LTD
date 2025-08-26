@@ -26,6 +26,7 @@ from db.models.user_event import UserEvent, UserEventType
 # Password policy & hashing (HMAC-SHA256 + salt as per spec)
 import os, hmac, hashlib
 from pydantic import BaseModel, EmailStr
+from pw_validation import setup_password_validation
 
 
 # ---------- Security helpers  ----------
@@ -46,7 +47,6 @@ def generate_reset_token() -> str:
     """Generate a secure random SHA1 token."""
     raw = secrets.token_bytes(32)  # 32 random bytes
     return hashlib.sha1(raw).hexdigest()
-
 
 
 # ---------- Pydantic request ----------
@@ -89,6 +89,7 @@ app = FastAPI(title="CommunicationLTD", version="1.0.0", docs_url="/docs", redoc
 @app.on_event("startup")
 def on_startup():
     init_db()
+    setup_password_validation()
 
 # CORS (lock this down in production)
 app.add_middleware(
