@@ -1,11 +1,13 @@
-from fastapi import FastAPI, Request
-from fastapi import Form
+from fastapi import FastAPI, Request, Form
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
 from typing import List
 import uvicorn
 
 from  Server.db.models.plan import Plan
+
+isLoggedInForNavBar = False
 app = FastAPI()
 
 # Templates directory
@@ -27,7 +29,13 @@ plans: List[Plan] = [
 ]
 
 # --- Dashboard ---
-@app.get("/", name="dashboard")
+
+@app.get("/", name="")
+def index(request: Request):
+    session = {"username": "Noam"}
+    return RedirectResponse(url="/login")
+
+@app.get("/dashboard", name="dashboard")
 def dashboard(request: Request):
 
     session = {"username": "Noam"}
@@ -37,6 +45,16 @@ def dashboard(request: Request):
 def login(request: Request):
     session = {"username": "Login"}
     return templates.TemplateResponse("login.html", {"request": request, "session": session})
+
+@app.post("/login", name="login")
+def login_submit(request: Request):
+    isLoggedIn = False
+    print("login called")
+    session = {"username": "Login"}
+    #Todo: Write code for validation and verifying username ans password.
+    # if succesfully logged in - do ?
+    #
+    return templates.TemplateResponse("dashboard.html", {"request": request, "session": session}) # invalid login attempt
 
 
 @app.get("/register", name="register")

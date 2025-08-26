@@ -19,29 +19,33 @@
     <a class="navbar-brand" href="#">Communication LTD</a>
 
     <!-- Right side: user dropdown -->
+
     <ul class="navbar-nav ms-auto">
       <li class="nav-item dropdown">
         <a class="nav-link dropdown-toggle" href="#" role="button" id="userMenu" data-bs-toggle="dropdown" aria-expanded="false">
           <i class="bi bi-person-circle"></i> {{ session.username }}
         </a>
+      {% if isLoggedIn %}
         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenu">
           <li><a class="dropdown-item" href="/change-password">Change Password</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><a class="dropdown-item" href="/logout">Logout</a></li>
         </ul>
+      {% endif %}
       </li>
     </ul>
+
   </div>
 </nav>
 {% endif %}
 
 <div class="d-flex">
     <!-- Sidebar -->
-    {% if True %} <!--    in the future if the person is logged in (authenticated)-->
+    {% if session.username %} <!--    in the future if the person is logged in (authenticated)-->
     <div class="bg-light border-end border-primary p-3 vh-100" style="width: 220px;margin-left: 0;">
         <ul class="nav flex-column">
            <li class="nav-item mb-2">
-        <a class="nav-link text-primary {% if request.path == '/dashboard' %}fw-bold{% endif %}" href="/">Dashboard</a>
+        <a class="nav-link text-primary {% if request.path == '/dashboard' %}fw-bold{% endif %}" href="/dashboard">Dashboard</a>
     </li>
     <li class="nav-item mb-2">
         <a class="nav-link text-primary {% if request.path == '/add-customer' %}fw-bold{% endif %}" href="/add-customer">Add Customer</a>
