@@ -4,9 +4,15 @@ import logging
 from fastapi import FastAPI, Depends, HTTPException, status, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+import hashlib, secrets
+from datetime import datetime, timedelta
+from fastapi import BackgroundTasks
+
 
 # DB
 from sqlmodel import Session, select
+
+from db.models.password import Password
 from db.session import get_session, init_db
 from db.session import engine
 from db import base  # this will import all models so SQLModel knows about them
@@ -36,6 +42,12 @@ def _verify_password(password: str, digest_hex: str, salt_hex: str) -> bool:
     calc = hmac.new(salt, password.encode("utf-8"), hashlib.sha256).hexdigest()
     return hmac.compare_digest(calc, digest_hex)
 
+def generate_reset_token() -> str:
+    """Generate a secure random SHA1 token."""
+    raw = secrets.token_bytes(32)  # 32 random bytes
+    return hashlib.sha1(raw).hexdigest()
+
+
 
 # ---------- Pydantic request ----------
 
@@ -60,6 +72,14 @@ class CustomerUpdateIn(BaseModel):
     phone: str | None = None
     plan_id: int | None = None
     active: bool | None = None
+
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+
+class ResetPasswordIn(BaseModel):
+    email: EmailStr
+    token: str
+    new_password: str
 
 
 # ---------- App instance & middleware ----------
@@ -129,7 +149,7 @@ def health():
 
 # ---------- Auth endpoints (register & login) ----------
 
-@app.post("/api/v1/auth/register", tags=["auth"])  # User registration endpoint
+@app.post("/api/v1/auth/register", tags=["auth"])
 def register(data: RegisterIn, db: Session = Depends(get_session)):
     # Check if username/email already exists
     if db.exec(select(User).where(User.username == data.username)).first():
@@ -137,29 +157,45 @@ def register(data: RegisterIn, db: Session = Depends(get_session)):
     if db.exec(select(User).where(User.email == data.email)).first():
         raise HTTPException(status_code=400, detail="Email already exists")
 
-    # Hash password + store salt
-    digest, salt_hex = _hash_password(data.password)
-    user = User(username=data.username, email=str(data.email), pwd_hash=digest, pwd_salt=salt_hex)
+    # Step 1: Create user (without password yet)
+    user = User(username=data.username, email=str(data.email))
     db.add(user)
     db.commit()
     db.refresh(user)
 
-    # Audit event (CREATE_USER)
+    # Step 2: Hash password + create Password record
+    digest, salt_hex = _hash_password(data.password)
+    password = Password(
+        user_id=user.id,
+        password_hash=digest,
+        password_salt=salt_hex
+    )
+    db.add(password)
+    db.commit()
+
+    # Step 3: Audit event (CREATE_USER)
     db.add(UserEvent(user_id=user.id, event_type=UserEventType.CREATE_USER, description="User registered"))
     db.commit()
 
     return {"id": user.id, "username": user.username, "email": user.email}
 
 
-@app.post("/api/v1/auth/login", tags=["auth"])  # User login endpoint
+
+@app.post("/api/v1/auth/login", tags=["auth"])
 def login(data: LoginIn, db: Session = Depends(get_session)):
-    # Find user by username
+    # Step 1: Find user by username
     user = db.exec(select(User).where(User.username == data.username)).first()
+    if not user or not user.password_data:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    # Verify password with stored hash + salt
-    ok = bool(user) and _verify_password(data.password, user.pwd_hash, user.pwd_salt)
+    # Step 2: Verify password with stored hash + salt
+    ok = _verify_password(
+        data.password,
+        user.password_data.password_hash,
+        user.password_data.password_salt
+    )
 
-    # Audit event (LOGIN or FAILED_LOGIN)
+    # Step 3: Audit event (LOGIN or FAILED_LOGIN)
     evt = UserEventType.LOGIN if ok else UserEventType.FAILED_LOGIN
     db.add(UserEvent(user_id=user.id if user else None, event_type=evt))
     db.commit()
@@ -169,6 +205,79 @@ def login(data: LoginIn, db: Session = Depends(get_session)):
 
     # Future: return JWT instead
     return {"message": "login ok"}
+
+
+
+@app.post("/api/v1/auth/forgot-password", tags=["auth"])
+def forgot_password(
+    data: ForgotPasswordIn,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_session)
+):
+    # Find user by email
+    user = db.exec(select(User).where(User.email == str(data.email))).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Email not found")
+
+    # Get related password record
+    password = user.password_data
+    if not password:
+        raise HTTPException(status_code=500, detail="Password record missing for user")
+
+    # Generate SHA-1 reset token
+    token = generate_reset_token()
+    password.reset_token_sha1 = token
+    password.reset_token_expires_at = datetime.utcnow() + timedelta(minutes=15)
+    password.reset_token_used = False
+
+    db.add(password)
+    db.commit()
+
+    # Send token (for now: print/log)
+    background_tasks.add_task(
+        print, f"Password reset token for {user.email}: {token}"
+    )
+
+    return {"detail": "Password reset token sent to email"}
+
+
+
+@app.post("/api/v1/auth/reset-password", tags=["auth"])
+def reset_password(data: ResetPasswordIn, db: Session = Depends(get_session)):
+    # Step 1: Find user by email
+    user = db.exec(select(User).where(User.email == str(data.email))).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Step 2: Get password record
+    password = user.password_data
+    if not password:
+        raise HTTPException(status_code=500, detail="Password record missing for user")
+
+    # Step 3: Validate token
+    if password.reset_token_sha1 != data.token:
+        raise HTTPException(status_code=400, detail="Invalid token")
+
+    if not password.reset_token_expires_at or password.reset_token_expires_at < datetime.utcnow():
+        raise HTTPException(status_code=400, detail="Token expired")
+
+    if password.reset_token_used:
+        raise HTTPException(status_code=400, detail="Token already used")
+
+    # Step 4: Update password hash + salt
+    digest, salt_hex = _hash_password(data.new_password)
+    password.password_hash = digest
+    password.password_salt = salt_hex
+
+    # Step 5: Burn the token
+    password.reset_token_used = True
+    password.reset_token_sha1 = None
+    password.reset_token_expires_at = None
+
+    db.add(password)
+    db.commit()
+
+    return {"detail": "Password updated successfully"}
 
 
 # ---------- Customers CRUD ----------
@@ -240,4 +349,4 @@ def delete_customer(customer_id: int, db: Session = Depends(get_session)):
         raise HTTPException(status_code=404, detail="Customer not found")
     db.delete(cust)     # Mark for deletion
     db.commit()         # Commit delete
-    return {"deleted": customer_id}
+    return {"deleted":customer_id}
