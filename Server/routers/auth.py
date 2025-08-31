@@ -28,7 +28,6 @@ from ..db.models.user_event import UserEvent, UserEventType
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
-# Ensure password policy is loaded once
 setup_password_validation()
 
 
@@ -151,14 +150,16 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_session)):
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    pwd = user.password_data
+    pwd = db.exec(select(Password).where(Password.user_id == user.id)).first()
     if not pwd:
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
     if is_account_locked(pwd):
-        db.add(UserEvent(user_id=user.id, event_type=UserEventType.LOCKOUT, description="Attempt on locked account", ip_address=ip))
+        db.add(UserEvent(user_id=user.id, event_type=UserEventType.LOCKOUT, description="Attempt on locked account",
+                         ip_address=ip))
         db.commit()
-        raise HTTPException(status_code=423, detail="Account is temporarily locked due to multiple failed login attempts")
+        raise HTTPException(status_code=423,
+                            detail="Account is temporarily locked due to multiple failed login attempts")
 
     if verify_password(data.password, pwd.password_hash, pwd.password_salt):
         handle_successful_login(pwd, user, db, ip=ip)
@@ -174,10 +175,13 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_session)):
 @router.post("/change-password")
 def change_password(data: ChangePasswordIn, db: Session = Depends(get_session)):
     user = db.exec(select(User).where(User.username == data.username)).first()
-    if not user or not user.password_data:
+    if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    pwd = user.password_data
+    pwd = db.exec(select(Password).where(Password.user_id == user.id)).first()
+    if not pwd:
+        raise HTTPException(status_code=404, detail="Password not found")
+
     if not verify_password(data.current_password, pwd.password_hash, pwd.password_salt):
         db.add(UserEvent(user_id=user.id, event_type=UserEventType.FAILED_LOGIN, description="Wrong current password"))
         db.commit()
@@ -185,6 +189,7 @@ def change_password(data: ChangePasswordIn, db: Session = Depends(get_session)):
 
     cfg = get_password_config()
     history_n = cfg["password_requirements"].get("history_count", 3)
+
     recent = db.exec(
         select(Password).where(Password.user_id == user.id).order_by(Password.created_at.desc()).limit(history_n)
     ).all()
@@ -194,10 +199,11 @@ def change_password(data: ChangePasswordIn, db: Session = Depends(get_session)):
             raise HTTPException(status_code=400, detail=f"Cannot reuse one of your last {history_n} passwords")
 
     new_digest, new_salt = hash_password(data.new_password)
-    new_pwd = Password(user_id=user.id, password_hash=new_digest, password_salt=new_salt)
-    db.add(new_pwd)
-    user.password_data = new_pwd
-    db.add(user)
+
+    pwd.password_hash = new_digest
+    pwd.password_salt = new_salt
+    pwd.updated_at = datetime.utcnow()
+
     db.add(UserEvent(user_id=user.id, event_type=UserEventType.PASSWORD_CHANGE, description="Password changed"))
     db.commit()
 
@@ -233,26 +239,29 @@ def reset_password(data: ResetPasswordIn, db: Session = Depends(get_session)):
     if not user.reset_token_expires_at or user.reset_token_expires_at < datetime.utcnow():
         raise HTTPException(status_code=400, detail="Invalid or expired token")
 
-    cfg = get_password_config()
-    history_n = cfg["password_requirements"].get("history_count", 3)
-    recent = db.exec(
-        select(Password).where(Password.user_id == user.id).order_by(Password.created_at.desc()).limit(history_n)
-    ).all()
-    for old in recent:
-        if verify_password(data.new_password, old.password_hash, old.password_salt):
-            raise HTTPException(status_code=400, detail=f"Cannot reuse one of your last {history_n} passwords")
+    existing_password = db.exec(select(Password).where(Password.user_id == user.id)).first()
+
+    if existing_password and verify_password(data.new_password, existing_password.password_hash, existing_password.password_salt):
+        raise HTTPException(status_code=400, detail="Cannot reuse your current password")
 
     new_digest, new_salt = hash_password(data.new_password)
-    new_pwd = Password(user_id=user.id, password_hash=new_digest, password_salt=new_salt)
-    db.add(new_pwd)
 
-    user.password_data = new_pwd
+    if existing_password:
+        existing_password.password_hash = new_digest
+        existing_password.password_salt = new_salt
+        existing_password.updated_at = datetime.utcnow()
+    else:
+        new_pwd = Password(user_id=user.id, password_hash=new_digest, password_salt=new_salt)
+        db.add(new_pwd)
+
     user.reset_token_used = True
     user.reset_token_sha1 = None
     user.reset_token_expires_at = None
     db.add(user)
 
     db.add(UserEvent(user_id=user.id, event_type=UserEventType.PASSWORD_RESET, description="Password reset completed"))
+
     db.commit()
 
     return {"detail": "Password reset successfully"}
+
