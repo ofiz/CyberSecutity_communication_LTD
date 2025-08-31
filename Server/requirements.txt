@@ -1,9 +1,0 @@
-uvicorn
-pyyaml
-fastapi
-cryptography
-sqlmodel
-bcrypt
-pydantic
-email-validator
-pymysql

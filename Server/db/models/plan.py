@@ -1,7 +1,8 @@
 from __future__ import annotations
 from typing import Optional
 from sqlmodel import SQLModel, Field
-from sqlmodel import Column, String, Integer, DECIMAL
+from sqlmodel import Column, String, Integer
+from sqlalchemy import DECIMAL
 
 class Plan(SQLModel, table=True):
     __tablename__ = "plans"
