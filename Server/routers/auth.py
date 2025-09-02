@@ -25,6 +25,8 @@ from ..db.session import get_session
 from ..db.models.user import User
 from ..db.models.password import Password
 from ..db.models.user_event import UserEvent, UserEventType
+from ..db.models.password_history import PasswordHistory
+
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -122,7 +124,7 @@ class ResetPasswordIn(BaseModel):
 @router.post("/register")
 def register(data: RegisterIn, background_tasks: BackgroundTasks, db: Session = Depends(get_session)):
     if db.exec(select(User).where(User.username == data.username)).first():
-        raise HTTPException(status_code=400, detail="Username already exists")
+        raise HTTPException(status_code=400, detail="Choose another username")
     if db.exec(select(User).where(User.email == data.email)).first():
         raise HTTPException(status_code=400, detail="Email already exists")
 
@@ -174,6 +176,15 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_session)):
 
 @router.post("/change-password")
 def change_password(data: ChangePasswordIn, db: Session = Depends(get_session)):
+    """
+    Change password for a user:
+    - Verify current password.
+    - Enforce "no reuse of last N passwords" (including the current one).
+    - Archive the current password into PasswordHistory.
+    - Update the single active password in `Password`.
+    - Trim history to keep only the last N entries.
+    """
+    # 1) Load user and their single active password row
     user = db.exec(select(User).where(User.username == data.username)).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -182,31 +193,62 @@ def change_password(data: ChangePasswordIn, db: Session = Depends(get_session)):
     if not pwd:
         raise HTTPException(status_code=404, detail="Password not found")
 
+    # 2) Verify the provided current password
     if not verify_password(data.current_password, pwd.password_hash, pwd.password_salt):
         db.add(UserEvent(user_id=user.id, event_type=UserEventType.FAILED_LOGIN, description="Wrong current password"))
         db.commit()
         raise HTTPException(status_code=401, detail="Current password is incorrect")
 
+    # 3) History policy (N)
     cfg = get_password_config()
     history_n = cfg["password_requirements"].get("history_count", 3)
 
-    recent = db.exec(
-        select(Password).where(Password.user_id == user.id).order_by(Password.created_at.desc()).limit(history_n)
+    # Fetch at most the last N history rows (most recent first)
+    recent_hist = db.exec(
+        select(PasswordHistory)
+        .where(PasswordHistory.user_id == user.id)
+        .order_by(PasswordHistory.created_at.desc())
+        .limit(history_n)
     ).all()
 
-    for old in recent:
-        if verify_password(data.new_password, old.password_hash, old.password_salt):
-            raise HTTPException(status_code=400, detail=f"Cannot reuse one of your last {history_n} passwords")
+    # Build a list of (hash, salt) to test reuse against:
+    # include current active password + last N history items
+    reuse_candidates = [(pwd.password_hash, pwd.password_salt)] + [
+        (h.password_hash, h.password_salt) for h in recent_hist
+    ]
 
+    # 4) Reject if new password matches any candidate
+    for old_hash, old_salt in reuse_candidates:
+        if verify_password(data.new_password, old_hash, old_salt):
+            raise HTTPException(status_code=400, detail=f"Something went wrong")
+
+    # 5) Archive the current active password into history (before updating it)
+    db.add(PasswordHistory(
+        user_id=user.id,
+        password_hash=pwd.password_hash,
+        password_salt=pwd.password_salt,
+    ))
+
+    # 6) Update the single active password
     new_digest, new_salt = hash_password(data.new_password)
-
     pwd.password_hash = new_digest
     pwd.password_salt = new_salt
     pwd.updated_at = datetime.utcnow()
 
-    db.add(UserEvent(user_id=user.id, event_type=UserEventType.PASSWORD_CHANGE, description="Password changed"))
-    db.commit()
+    # 7) Trim history so only the last N remain
+    extras = db.exec(
+        select(PasswordHistory)
+        .where(PasswordHistory.user_id == user.id)
+        .order_by(PasswordHistory.created_at.desc())
+        .offset(history_n)  # everything beyond the most recent N
+    ).all()
+    for e in extras:
+        db.delete(e)
 
+    # 8) Audit
+    db.add(UserEvent(user_id=user.id, event_type=UserEventType.PASSWORD_CHANGE, description="Password changed"))
+
+    db.commit()
     return {"detail": "Password changed successfully"}
 
 
@@ -230,6 +272,16 @@ def forgot_password(data: ForgotPasswordIn, background_tasks: BackgroundTasks, d
 
 @router.post("/reset-password")
 def reset_password(data: ResetPasswordIn, db: Session = Depends(get_session)):
+    """
+    Reset password using a time-limited token stored on the user:
+    - Validate reset token (exists, not used, not expired).
+    - Enforce "no reuse of last N passwords" (including the current one).
+    - Archive the current password (if exists) into PasswordHistory.
+    - Update the single active password in `Password` (create if first-time).
+    - Invalidate the reset token.
+    - Trim history to keep only the last N entries.
+    """
+    # 1) Load user + check reset token validity
     user = db.exec(select(User).where(User.email == data.email)).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -239,29 +291,66 @@ def reset_password(data: ResetPasswordIn, db: Session = Depends(get_session)):
     if not user.reset_token_expires_at or user.reset_token_expires_at < datetime.utcnow():
         raise HTTPException(status_code=400, detail="Invalid or expired token")
 
-    existing_password = db.exec(select(Password).where(Password.user_id == user.id)).first()
+    # 2) Load (single) active password row if exists
+    current_pwd = db.exec(select(Password).where(Password.user_id == user.id)).first()
 
-    if existing_password and verify_password(data.new_password, existing_password.password_hash, existing_password.password_salt):
-        raise HTTPException(status_code=400, detail="Cannot reuse your current password")
+    # 3) History policy (N)
+    cfg = get_password_config()
+    history_n = cfg["password_requirements"].get("history_count", 3)
 
+    recent_hist = db.exec(
+        select(PasswordHistory)
+        .where(PasswordHistory.user_id == user.id)
+        .order_by(PasswordHistory.created_at.desc())
+        .limit(history_n)
+    ).all()
+
+    # Build candidates: current (if exists) + last N history
+    reuse_candidates = []
+    if current_pwd:
+        reuse_candidates.append((current_pwd.password_hash, current_pwd.password_salt))
+    reuse_candidates.extend((h.password_hash, h.password_salt) for h in recent_hist)
+
+    for old_hash, old_salt in reuse_candidates:
+        if verify_password(data.new_password, old_hash, old_salt):
+            raise HTTPException(status_code=400, detail=f"Something went wrong")
+
+    # 4) Archive current active password into history (if exists)
+    if current_pwd:
+        db.add(PasswordHistory(
+            user_id=user.id,
+            password_hash=current_pwd.password_hash,
+            password_salt=current_pwd.password_salt,
+        ))
+
+    # 5) Update/create the single active password
     new_digest, new_salt = hash_password(data.new_password)
-
-    if existing_password:
-        existing_password.password_hash = new_digest
-        existing_password.password_salt = new_salt
-        existing_password.updated_at = datetime.utcnow()
+    if current_pwd:
+        current_pwd.password_hash = new_digest
+        current_pwd.password_salt = new_salt
+        current_pwd.updated_at = datetime.utcnow()
     else:
-        new_pwd = Password(user_id=user.id, password_hash=new_digest, password_salt=new_salt)
-        db.add(new_pwd)
+        db.add(Password(user_id=user.id, password_hash=new_digest, password_salt=new_salt))
 
+    # 6) Invalidate the reset token on the user
     user.reset_token_used = True
     user.reset_token_sha1 = None
     user.reset_token_expires_at = None
     db.add(user)
 
+    # 7) Trim history down to last N
+    extras = db.exec(
+        select(PasswordHistory)
+        .where(PasswordHistory.user_id == user.id)
+        .order_by(PasswordHistory.created_at.desc())
+        .offset(history_n)
+    ).all()
+    for e in extras:
+        db.delete(e)
+
+    # 8) Audit
     db.add(UserEvent(user_id=user.id, event_type=UserEventType.PASSWORD_RESET, description="Password reset completed"))
 
     db.commit()
-
     return {"detail": "Password reset successfully"}
 
