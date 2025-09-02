@@ -135,6 +135,17 @@ def validate_password_with_details(password: str) -> Tuple[bool, List[str]]:
     cfg = get_password_config()
     req = cfg["password_requirements"]
     fails: List[str] = []
+    blacklist = req.get("blacklist", [])
+
+    if password in blacklist:
+        fails.append("Password is too common or easily guessable")
+
+    if req.get("custom_regex") and not regex.match(password):
+        fails.append("Does not meet custom complexity requirements")
+        return (len(fails) == 0), fails
+
+
+
 
     if len(password) < req["min_length"]:
         fails.append(f"Must be at least {req['min_length']} characters long")
@@ -147,8 +158,6 @@ def validate_password_with_details(password: str) -> Tuple[bool, List[str]]:
     if req.get("special") and not re.search(r"[\W_]", password):
         fails.append("Must contain at least one special character")
 
-    blacklist = req.get("blacklist", [])
-    if password in blacklist:
-        fails.append("Password is too common or easily guessable")
+
 
     return (len(fails) == 0), fails
