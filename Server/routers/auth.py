@@ -353,4 +353,3 @@ def reset_password(data: ResetPasswordIn, db: Session = Depends(get_session)):
 
     db.commit()
     return {"detail": "Password reset successfully"}
-

@@ -15,8 +15,7 @@ RUN apk add --no-cache \
     curl
 
 # Copy requirements first for better Docker layer caching
-COPY requirements.txt .
-
+COPY Server/requirements.txt ./requirements.txt
 # Install Python dependencies
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
