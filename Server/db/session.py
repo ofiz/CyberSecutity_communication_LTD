@@ -5,8 +5,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy import text
 from sqlmodel import SQLModel, Session, create_engine
 
-from . import base  # ensure models are imported
-from ..config import settings
+from ..settings import settings
 
 logger = logging.getLogger(__name__)
 

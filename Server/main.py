@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
-from .config import settings
+from Server.settings import settings
 from .db.session import init_db
 from .core.password_validator import setup_password_validation
 from .routers import auth_router, customer_router, plans_router
