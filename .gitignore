@@ -1,3 +1,4 @@
 Server/config/*
 .idea
 .venv
+*/__pycache__
