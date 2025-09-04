@@ -148,30 +148,41 @@ def register(data: RegisterIn, background_tasks: BackgroundTasks, db: Session = 
 def login(data: LoginIn, request: Request, db: Session = Depends(get_session)):
     ip = request.client.host if request.client else None
 
+    # --- Check if user exists ---
     user = db.exec(select(User).where(User.username == data.username)).first()
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+        raise HTTPException(status_code=401, detail="User not found")
 
+    # --- Check if password row exists ---
     pwd = db.exec(select(Password).where(Password.user_id == user.id)).first()
     if not pwd:
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+        raise HTTPException(status_code=401, detail="Password not set for this user")
 
+    # --- Account lockout check ---
     if is_account_locked(pwd):
-        db.add(UserEvent(user_id=user.id, event_type=UserEventType.LOCKOUT, description="Attempt on locked account",
-                         ip_address=ip))
+        db.add(UserEvent(
+            user_id=user.id,
+            event_type=UserEventType.LOCKOUT,
+            description="Attempt on locked account",
+            ip_address=ip
+        ))
         db.commit()
-        raise HTTPException(status_code=423,
-                            detail="Account is temporarily locked due to multiple failed login attempts")
+        raise HTTPException(
+            status_code=423,
+            detail="Account is temporarily locked due to multiple failed login attempts"
+        )
 
+    # --- Verify password ---
     if verify_password(data.password, pwd.password_hash, pwd.password_salt):
         handle_successful_login(pwd, user, db, ip=ip)
         return {"message": "Login successful", "username": user.username}
 
+    # --- Wrong password ---
     cfg = get_password_config()
     max_attempts = cfg["password_requirements"].get("max_login_attempts", 3)
     lockout_minutes = cfg["password_requirements"].get("lockout_duration_minutes", 15)
     handle_failed_login(pwd, max_attempts, lockout_minutes, db, user=user, ip=ip)
-    raise HTTPException(status_code=401, detail="Invalid credentials")
+    raise HTTPException(status_code=401, detail="Incorrect password")
 
 
 @router.post("/change-password")

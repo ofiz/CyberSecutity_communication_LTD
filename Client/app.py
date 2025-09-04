@@ -1,13 +1,16 @@
 import os
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from dotenv import load_dotenv
-from services import api_client as api
+from services import api_client as api  # ensure services/__init__.py exists
 
 load_dotenv()
 
+
 def create_app():
     app = Flask(__name__, static_folder="static", template_folder="templates")
-    app.secret_key = os.getenv("SECRET_KEY", "dev-only")  # session key
+    app.secret_key = os.getenv("SECRET_KEY", "dev-only")
+
+    MAX_CLIENT_ATTEMPTS = 3
 
     @app.get("/")
     def home():
@@ -33,13 +36,37 @@ def create_app():
     def login_submit():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+
+        if "login_attempts" not in session or not isinstance(session["login_attempts"], dict):
+            session["login_attempts"] = {}
+
+        user_attempts = session["login_attempts"].get(username, 0)
+
         try:
             data = api.login(username, password)
             session["username"] = data.get("username")
+            session["login_attempts"][username] = 0
             flash("Login successful", "success")
             return redirect(url_for("dashboard"))
+
         except api.ApiError as e:
-            flash(str(e), "danger")
+            msg = str(e)
+
+            if "user not found" in msg.lower():
+                # show message but do NOT increment counter
+                flash("User does not exist in the system.", "danger")
+                return redirect(url_for("login_form"))
+
+            # only count if user exists but password is wrong
+            user_attempts += 1
+            session["login_attempts"][username] = user_attempts
+            remaining = max(0, 3 - user_attempts)
+
+            if remaining > 0:
+                flash(f"{msg}. You have {remaining} attempts left.", "danger")
+            else:
+                flash(f"Account {username} is temporarily locked due to multiple failed attempts.", "danger")
+
             return redirect(url_for("login_form"))
 
     @app.get("/logout")
@@ -158,6 +185,7 @@ def create_app():
         return render_template("plans.html", plans=plans_list)
 
     return app
+
 
 if __name__ == "__main__":
     create_app().run(host="127.0.0.1", port=5173, debug=True)
