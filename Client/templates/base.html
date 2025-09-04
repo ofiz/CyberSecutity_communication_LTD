@@ -12,7 +12,7 @@
 </head>
 <body class="bg-light">
 
-{% if session.username %}
+{% if  'username' in session %}
 <nav class="navbar navbar-expand-lg navbar-light bg-light">
   <div class="container-fluid border-bottom border-primary">
     <!-- Brand on the left -->
@@ -25,7 +25,7 @@
         <a class="nav-link dropdown-toggle" href="#" role="button" id="userMenu" data-bs-toggle="dropdown" aria-expanded="false">
           <i class="bi bi-person-circle"></i> {{ session.username }}
         </a>
-      {% if isLoggedIn %}
+      {%  if 'username' in session %}
         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenu">
           <li><a class="dropdown-item" href="/change-password">Change Password</a></li>
           <li><hr class="dropdown-divider"></li>
@@ -41,7 +41,7 @@
 
 <div class="d-flex">
     <!-- Sidebar -->
-    {% if session.username %} <!--    in the future if the person is logged in (authenticated)-->
+    {%  if 'username' in session %} <!--    in the future if the person is logged in (authenticated)-->
     <div class="bg-light border-end border-primary p-3 vh-100" style="width: 220px;margin-left: 0;">
         <ul class="nav flex-column">
            <li class="nav-item mb-2">
