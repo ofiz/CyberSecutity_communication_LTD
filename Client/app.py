@@ -166,11 +166,17 @@ def create_app():
     def add_customer_submit():
         if not session.get("username"):
             return redirect(url_for("login_form"))
+
         full_name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip()
         phone = request.form.get("phone", "").strip()
+
+        # NEW: read plan_id from the form and convert to int or None
+        plan_id_raw = request.form.get("plan_id", "").strip()
+        plan_id = int(plan_id_raw) if plan_id_raw.isdigit() else None
+
         try:
-            api.create_customer(full_name, email, phone, None)
+            api.create_customer(full_name, email, phone, plan_id)
             flash("Customer added", "success")
             return redirect(url_for("dashboard"))
         except api.ApiError as e:
