@@ -144,13 +144,19 @@ def create_app():
         token = request.form.get("reset_code", "").strip()
         new = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
+
         if new != confirm:
             flash("Passwords do not match", "danger")
             return redirect(url_for("reset_password_form"))
+
         try:
-            api.reset_password(email, token, new)
-            flash("Password reset successful. Please login.", "success")
-            return redirect(url_for("login_form"))
+            result = api.reset_password(email, token, new)
+            if result:  # Only if server confirmed reset
+                flash("Password reset successful. Please login.", "success")
+                return redirect(url_for("login_form"))
+            else:
+                # result is None (e.g. skipped 422) → show the form again
+                return redirect(url_for("reset_password_form"))
         except api.ApiError as e:
             flash(str(e), "danger")
             return redirect(url_for("reset_password_form"))

@@ -14,13 +14,37 @@ def _url(path: str) -> str:
     return urljoin(API_BASE, path.lstrip("/"))
 
 
+def _normalize_detail(r):
+    """Convert FastAPI error detail (str, list, dict) into a readable string."""
+    try:
+        detail = r.json().get("detail", "")
+    except Exception:
+        return ""
+
+    if isinstance(detail, list):
+        # FastAPI validation errors list
+        messages = []
+        for d in detail:
+            if isinstance(d, dict):
+                msg = d.get("msg") or str(d)
+                messages.append(msg)
+            else:
+                messages.append(str(d))
+        return "; ".join(messages)
+
+    if isinstance(detail, dict):
+        return detail.get("msg") or str(detail)
+
+    return str(detail)
+
+
 # ---------- Auth ----------
 def register(username, email, password):
     r = requests.post(_url("/api/v1/auth/register"), json={
         "username": username, "email": email, "password": password
     })
     if r.status_code >= 400:
-        raise ApiError(r.json().get("detail", "Register failed"))
+        raise ApiError(_normalize_detail(r) or "Register failed")
     return r.json()
 
 
@@ -30,12 +54,8 @@ def login(username, password):
     })
 
     if r.status_code >= 400:
-        try:
-            detail = r.json().get("detail", "")
-        except Exception:
-            detail = ""
+        detail = _normalize_detail(r)
 
-        # --- Specific cases ---
         if r.status_code == 401:
             if "user not found" in detail.lower():
                 raise ApiError("User not found")
@@ -46,7 +66,7 @@ def login(username, password):
             raise ApiError(detail or "Invalid credentials")
 
         if r.status_code == 422:
-            raise ApiError("Password does not meet requirements")
+            raise ApiError(detail or "Password does not meet requirements")
 
         if r.status_code == 423:
             raise ApiError(detail or "Account is temporarily locked")
@@ -56,32 +76,51 @@ def login(username, password):
     return r.json()
 
 
-
 def change_password(username, current_password, new_password):
     r = requests.post(_url("/api/v1/auth/change-password"), json={
         "username": username, "current_password": current_password, "new_password": new_password
     })
     if r.status_code >= 400:
-        raise ApiError(r.json().get("detail", "Change password failed"))
+        raise ApiError(_normalize_detail(r) or "Change password failed")
     return r.json()
 
 
 def forgot_password(email):
     r = requests.post(_url("/api/v1/auth/forgot-password"), json={"email": email})
     if r.status_code >= 400:
-        raise ApiError(r.json().get("detail", "Request failed"))
+        raise ApiError(_normalize_detail(r) or "Request failed")
     return r.json()
 
 
 def reset_password(email, token, new_password):
     if not re.fullmatch(r"[a-f0-9]{40}", token):
         raise ApiError("Invalid reset code format")
+
     r = requests.post(_url("/api/v1/auth/reset-password"), json={
         "email": email, "token": token, "new_password": new_password
     })
+
     if r.status_code >= 400:
-        raise ApiError(r.json().get("detail", "Reset failed"))
+        try:
+            detail = r.json().get("detail", "")
+        except Exception:
+            detail = ""
+
+        # Handle FastAPI validation errors (422 list of errors)
+        if r.status_code == 422:
+            return None
+        if isinstance(detail, str):
+            if "user not found" in detail.lower():
+                raise ApiError("User not found")
+            if "expired" in detail.lower():
+                raise ApiError("Reset code expired or invalid")
+            if "password" in detail.lower():
+                raise ApiError("Password does not meet requirements")
+            raise ApiError(detail or "Reset failed")
+
+        raise ApiError("Reset failed")
     return r.json()
+
 
 
 # ---------- Customers ----------
@@ -95,7 +134,7 @@ def create_customer(full_name, email, phone, plan_id=None):
     payload = {"full_name": full_name, "email": email, "phone": phone, "plan_id": plan_id}
     r = requests.post(_url("/api/v1/customers"), json=payload)
     if r.status_code >= 400:
-        raise ApiError(r.json().get("detail", "Create failed"))
+        raise ApiError(_normalize_detail(r) or "Create failed")
     return r.json()
 
 
