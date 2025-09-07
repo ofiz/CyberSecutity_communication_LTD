@@ -44,5 +44,18 @@ services:
       interval: 10s
       start_period: 30s
 
+  client:
+    build:
+      context: ./Client
+    volumes:
+      - ./Client:/app
+      - ./.env:/app/.env
+    environment:
+      - FLASK_ENV=development
+    ports:
+      - "5173:5173"
+    depends_on:
+      - app
+
 volumes:
   db_data:
