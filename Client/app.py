@@ -136,6 +136,16 @@ def create_app():
 
     @app.get("/reset-password")
     def reset_password_form():
+        print("DEBUG: Accessing reset password form")
+        print(f"DEBUG: Flash messages in session: {session.get('_flashes', [])}")
+
+        # Clear messages only on initial page load (not after form submission)
+        if not request.referrer or 'reset-password' not in request.referrer:
+            print("DEBUG: Initial page load - clearing flash messages")
+            session.pop('_flashes', None)
+        else:
+            print("DEBUG: Coming from form submission - keeping flash messages")
+
         return render_template("reset_password.html")
 
     @app.post("/reset-password")
@@ -145,19 +155,22 @@ def create_app():
         new = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
 
+        print(f"DEBUG: Reset password attempt for email: {email}")
+
         if new != confirm:
+            print("DEBUG: Password mismatch - adding flash message")
             flash("Passwords do not match", "danger")
             return redirect(url_for("reset_password_form"))
 
         try:
+            print("DEBUG: Calling API reset_password")
             result = api.reset_password(email, token, new)
-            if result:  # Only if server confirmed reset
-                flash("Password reset successful. Please login.", "success")
-                return redirect(url_for("login_form"))
-            else:
-                # result is None (e.g. skipped 422) → show the form again
-                return redirect(url_for("reset_password_form"))
+            print("DEBUG: API call successful")
+            flash("Password reset successful. Please login.", "success")
+            return redirect(url_for("login_form"))
+
         except api.ApiError as e:
+            print(f"DEBUG: API Error caught: {str(e)}")
             flash(str(e), "danger")
             return redirect(url_for("reset_password_form"))
 

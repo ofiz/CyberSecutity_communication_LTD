@@ -108,7 +108,20 @@ def reset_password(email, token, new_password):
 
         # Handle FastAPI validation errors (422 list of errors)
         if r.status_code == 422:
-            return None
+            if isinstance(detail, list):
+                # Extract validation error messages
+                messages = []
+                for d in detail:
+                    if isinstance(d, dict) and d.get("msg"):
+                        msg = d.get("msg", "")
+                        if "password" in msg.lower():
+                            messages.append("Password does not meet requirements")
+                        else:
+                            messages.append(msg)
+                if messages:
+                    raise ApiError("; ".join(messages))
+            raise ApiError("Password does not meet requirements")
+
         if isinstance(detail, str):
             if "user not found" in detail.lower():
                 raise ApiError("User not found")
