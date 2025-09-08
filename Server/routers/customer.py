@@ -6,6 +6,7 @@ from sqlmodel import Session, select
 from ..core.security import sanitize_input
 from ..db.session import get_session
 from ..db.models.customer import Customer
+from ..db.models.user import User
 from ..db.models.plan import Plan
 
 router = APIRouter(prefix="/api/v1/customers", tags=["customers"])
@@ -78,8 +79,13 @@ def create_customer(payload: CustomerCreateIn, db: Session = Depends(get_session
         if not db.exec(select(Plan).where(Plan.id == payload.plan_id)).first():
             raise HTTPException(status_code=400, detail="plan_id not found")
 
-    if db.exec(select(Customer).where(Customer.email == payload.email)).first():
+    if db.exec(select(Customer).where(Customer.email == payload.email)).first() \
+            or db.exec(select(User).where(User.email == payload.email)).first():
         raise HTTPException(status_code=400, detail="Email already exists")
+
+    if db.exec(select(Customer).where(Customer.full_name == payload.full_name)).first() \
+            or db.exec(select(User).where(User.username == payload.full_name)).first():
+        raise HTTPException(status_code=400, detail="Full name already exists")
 
     cust = Customer(
         full_name=payload.full_name,

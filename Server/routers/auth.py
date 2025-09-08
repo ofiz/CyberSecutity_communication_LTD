@@ -18,7 +18,7 @@ from ..core.security import (
 from ..core.password_validator import (
     setup_password_validation,
     validate_password,
-    get_password_config,
+    get_password_config, validate_password_with_details,
 )
 from ..core.email_service import email_service
 from ..db.session import get_session
@@ -197,6 +197,10 @@ def change_password(data: ChangePasswordIn, db: Session = Depends(get_session)):
     """
     # 1) Load user and their single active password row
     user = db.exec(select(User).where(User.username == data.username)).first()
+    is_valid, reasons = validate_password_with_details(data.new_password)
+    if not is_valid:
+        raise HTTPException(status_code=422, detail=reasons)
+
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -294,6 +298,10 @@ def reset_password(data: ResetPasswordIn, db: Session = Depends(get_session)):
     """
     # 1) Load user + check reset token validity
     user = db.exec(select(User).where(User.email == data.email)).first()
+    is_valid, reasons = validate_password_with_details(data.new_password)
+    if not is_valid:
+        raise HTTPException(status_code=422, detail=reasons)
+
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
