@@ -111,13 +111,19 @@ def create_app():
         new = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
         if new != confirm:
-            flash("Passwords do not match", "danger")
+            flash("Passwords does not match", "danger")
             return redirect(url_for("change_password_form"))
         try:
             api.change_password(username, current, new)
             flash("Password changed", "success")
         except api.ApiError as e:
-            flash(str(e), "danger")
+            error_msg = str(e).lower()
+            if "password does not meet complexity requirements" in error_msg or "value error" in error_msg:
+                flash("Password must contain at least 10 characters with uppercase, lowercase, number and special characters", "danger")
+            elif "incorrect password" in error_msg or "current password" in error_msg:
+                flash("Current password is incorrect", "danger")
+            else:
+                flash("password does not meet the requirements. Please try again", "danger")
         return redirect(url_for("change_password_form"))
 
     @app.get("/forgot-password")
@@ -159,7 +165,7 @@ def create_app():
 
         if new != confirm:
             print("DEBUG: Password mismatch - adding flash message")
-            flash("Passwords do not match", "danger")
+            flash("Passwords does not match", "danger")
             return redirect(url_for("reset_password_form"))
 
         try:
