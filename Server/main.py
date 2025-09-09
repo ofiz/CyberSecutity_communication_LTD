@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse, Response
 
 from Server.settings import settings
 from .db.session import init_db
+from .db.seed_plans import seed_plans
 from .core.password_validator import setup_password_validation
 from .routers import auth_router, customer_router, plans_router
 
@@ -14,6 +15,14 @@ from .routers import auth_router, customer_router, plans_router
 async def lifespan(app: FastAPI):
     init_db()
     setup_password_validation()
+
+    try:
+        seed_plans()
+    except Exception as e:
+        print(f"❌ Error seeding plans: {e}")
+    else:
+        print("✅ Plans check/seed completed.")
+
     yield
 
 
