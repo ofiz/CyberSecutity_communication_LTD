@@ -156,3 +156,10 @@ def list_plans():
     r = requests.get(_url("/api/v1/plans"))
     r.raise_for_status()
     return r.json()
+
+# ---------- Single Customer page for stored XSS presentation --------------
+def get_customer(customer_id):
+    r = requests.get(_url(f"/api/v1/customers/{customer_id}"))
+    if r.status_code >= 400:
+        raise ApiError(_normalize_detail(r) or "Failed to fetch customer")
+    return r.json()

@@ -215,7 +215,25 @@ def create_app():
         plans_list = api.list_plans()
         return render_template("plans.html", plans=plans_list)
 
+        # Single Customer details page - for XSS stored presentation:
+
+    @app.get("/customers/<int:customer_id>")
+    def customer_detail(customer_id):
+        if not session.get("username"):
+            return redirect(url_for("login_form"))
+        try:
+            # You need an API endpoint to fetch a single customer by ID
+            customer = api.get_customer(customer_id)
+        except api.ApiError as e:
+            flash(str(e), "danger")
+            return redirect(url_for("dashboard"))
+
+        return render_template("customer_detail.html", customer=customer)
+
+
     return app
+
+
 
 
 if __name__ == "__main__":
