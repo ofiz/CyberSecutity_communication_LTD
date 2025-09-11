@@ -174,6 +174,70 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_session)):
 
     # --- Verify password ---
     if verify_password(data.password, pwd.password_hash, pwd.password_salt):
+        # --- NEW: Check if current password meets current policy ---
+        is_policy_compliant, policy_violations = validate_password_with_details(data.password)
+        print(f"DEBUG SERVER: Policy compliant: {is_policy_compliant}")
+        print(f"DEBUG SERVER: Policy violations: {policy_violations}")
+
+        if not is_policy_compliant:
+            # Get the policy message from config
+            cfg = get_password_config()
+            policy_message = cfg.get("policy_message", {})
+
+            # Build dynamic requirements string
+            requirements_parts = []
+            if cfg["password_requirements"].get("uppercase"):
+                requirements_parts.append("uppercase letters")
+            if cfg["password_requirements"].get("lowercase"):
+                requirements_parts.append("lowercase letters")
+            if cfg["password_requirements"].get("digits"):
+                requirements_parts.append("numbers")
+            if cfg["password_requirements"].get("special"):
+                requirements_parts.append("special characters")
+
+            requirements_text = ", ".join(requirements_parts)
+
+            # Format the requirements message with dynamic values
+            requirements_msg = policy_message.get("requirements_message",
+                                                  "Password must contain at least {min_length} characters including {requirements}. It cannot match common passwords or your previous {history_count} passwords.")
+
+            formatted_requirements = requirements_msg.format(
+                min_length=cfg["password_requirements"].get("min_length", 10),
+                requirements=requirements_text,
+                history_count=cfg["password_requirements"].get("history_count", 3)
+            )
+
+            # Get main message
+            main_message = policy_message.get("non_compliant_message",
+                                              "Your current password no longer meets our updated security policy. For your account security, please update your password now.")
+
+            full_message = f"{main_message} {formatted_requirements}"
+
+            print(f"DEBUG SERVER: Full message: {full_message}")
+            print(f"DEBUG SERVER: About to raise 426 exception")
+
+            # Log the policy violation
+            db.add(UserEvent(
+                user_id=user.id,
+                event_type=UserEventType.PASSWORD_POLICY_VIOLATION,
+                description="Login with non-compliant password",
+                ip_address=ip
+            ))
+            db.commit()
+
+            # Return special response indicating policy violation
+            detail_response = {
+                "message": full_message,
+                "violations": policy_violations,
+                "requires_password_change": True
+            }
+            print(f"DEBUG SERVER: Detail response: {detail_response}")
+
+            raise HTTPException(
+                status_code=426,  # Upgrade Required
+                detail=detail_response
+            )
+
         handle_successful_login(pwd, user, db, ip=ip)
         return {"message": "Login successful", "username": user.username}
 
@@ -235,7 +299,7 @@ def change_password(data: ChangePasswordIn, db: Session = Depends(get_session)):
     # 4) Reject if new password matches any candidate
     for old_hash, old_salt in reuse_candidates:
         if verify_password(data.new_password, old_hash, old_salt):
-            raise HTTPException(status_code=400, detail=f"Something went wrong")
+            raise HTTPException(status_code=400, detail="HISTORY_REUSE_ERROR")
 
     # 5) Archive the current active password into history (before updating it)
     db.add(PasswordHistory(

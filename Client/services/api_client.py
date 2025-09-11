@@ -17,7 +17,9 @@ def _url(path: str) -> str:
 def _normalize_detail(r):
     """Convert FastAPI error detail (str, list, dict) into a readable string."""
     try:
-        detail = r.json().get("detail", "")
+        response_json = r.json()
+        detail = response_json.get("detail", "")
+        print(f"DEBUG: Full response detail: {detail}")
     except Exception:
         return ""
 
@@ -27,6 +29,16 @@ def _normalize_detail(r):
         for d in detail:
             if isinstance(d, dict):
                 msg = d.get("msg") or str(d)
+                # Check if this is specifically a reuse error by looking at the error context
+                ctx = d.get("ctx", {})
+                error_details = ctx.get("error", {})
+                print(f"DEBUG: Error context: {ctx}")
+                print(f"DEBUG: Error details: {error_details}")
+
+                # If we can identify it's a reuse error from the context, modify the message
+                if "reuse" in str(error_details).lower() or "history" in str(error_details).lower():
+                    msg = "HISTORY_REUSE_ERROR"
+
                 messages.append(msg)
             else:
                 messages.append(str(d))
@@ -53,8 +65,15 @@ def login(username, password):
         "username": username, "password": password
     })
 
+    print(f"DEBUG API: Login status code: {r.status_code}")
     if r.status_code >= 400:
+        try:
+            print(f"DEBUG API: Login response JSON: {r.json()}")
+        except:
+            print(f"DEBUG API: Login response text: {r.text}")
+
         detail = _normalize_detail(r)
+        print(f"DEBUG API: Login normalized detail: '{detail}'")
 
         if r.status_code == 401:
             if "user not found" in detail.lower():
@@ -71,19 +90,41 @@ def login(username, password):
         if r.status_code == 423:
             raise ApiError(detail or "Account is temporarily locked")
 
+        # Handle password policy violation
+        if r.status_code == 426:
+            error = ApiError("Password policy violation - please update your password")
+            error.requires_password_change = True
+            raise error
+
         raise ApiError(detail or "Login failed")
 
     return r.json()
 
 
 def change_password(username, current_password, new_password):
+    print("DEBUG: change_password function called!")
     r = requests.post(_url("/api/v1/auth/change-password"), json={
         "username": username, "current_password": current_password, "new_password": new_password
     })
-    if r.status_code >= 400:
-        raise ApiError(_normalize_detail(r) or "Change password failed")
-    return r.json()
 
+    print(f"DEBUG API: Change password status code: {r.status_code}")
+    if r.status_code >= 400:
+        try:
+            response_json = r.json()
+            print(f"DEBUG API: Change password response JSON: {response_json}")
+        except:
+            print(f"DEBUG API: Change password response text: {r.text}")
+
+        detail = _normalize_detail(r)
+        print(f"DEBUG API: Change password normalized detail: '{detail}'")
+
+        # Handle specific status codes
+        if r.status_code == 422:
+            print("DEBUG API: 422 status - raising ApiError")
+
+        raise ApiError(detail or "Change password failed")
+
+    return r.json()
 
 def forgot_password(email):
     r = requests.post(_url("/api/v1/auth/forgot-password"), json={"email": email})

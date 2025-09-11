@@ -13,14 +13,15 @@ class UserEventType(str, Enum):
     Allowed event types for auditing user actions.
     Stored as VARCHAR via SQLAlchemy Enum with string values.
     """
-    CREATE_USER = "create_user"
-    LOGIN = "login"
-    DELETE_USER = "delete_user"
-    PASSWORD_CHANGE = "password_change"
-    PASSWORD_RESET = "password_reset"
-    FAILED_LOGIN = "failed_login"
-    LOCKOUT = "lockout"
-    UNLOCK = "unlock"
+    CREATE_USER = "CREATE_USER"
+    DELETE_USER = "DELETE_USER"
+    LOGIN = "LOGIN"
+    LOGOUT = "LOGOUT"
+    FAILED_LOGIN = "FAILED_LOGIN"
+    LOCKOUT = "LOCKOUT"
+    PASSWORD_CHANGE = "PASSWORD_CHANGE"
+    PASSWORD_RESET = "PASSWORD_RESET"
+    PASSWORD_POLICY_VIOLATION = "PASSWORD_POLICY_VIOLATION"
 
 
 class UserEvent(SQLModel, table=True):

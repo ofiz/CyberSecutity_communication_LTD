@@ -50,6 +50,7 @@ services:
     volumes:
       - ./Client:/app
       - ./.env:/app/.env
+      - ./config:/config
     environment:
       - FLASK_ENV=development
     ports:

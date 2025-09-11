@@ -14,12 +14,34 @@
         <!-- Password Requirements -->
         <div class="password-requirements mb-3">
             <h6><i class="bi bi-shield-check"></i> Password Requirements:</h6>
+            {% if password_requirements %}
+            <ul>
+                <li>At least {{ password_requirements.min_length }} characters long</li>
+                {% if password_requirements.uppercase %}<li>Contains uppercase letters (A-Z)</li>{% endif %}
+                {% if password_requirements.lowercase %}<li>Contains lowercase letters (a-z)</li>{% endif %}
+                {% if password_requirements.digits %}<li>Contains numbers (0-9)</li>{% endif %}
+                {% if password_requirements.special %}<li>Contains special characters (!@#$%^&*)</li>{% endif %}
+                {% if password_requirements.history_count %}<li>Cannot match your previous {{ password_requirements.history_count }} passwords</li>{% endif %}
+            </ul>
+            {% else %}
             <ul>
                 <li>Please contact your IT representative</li>
                 <li>for up-to-date password limitations</li>
-<!--                if we have time change with automatic password requirements-->
             </ul>
+            {% endif %}
         </div>
+
+        <!-- Show error messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
 
         <!-- Registration Form -->
         <form method="POST" action="/register">
