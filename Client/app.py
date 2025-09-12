@@ -3,6 +3,8 @@ from flask import Flask, render_template, request, redirect, url_for, session, f
 from dotenv import load_dotenv
 from services import api_client as api  # ensure services/__init__.py exists
 import yaml
+import hashlib
+import json
 load_dotenv()
 
 
@@ -29,6 +31,45 @@ def get_password_requirements():
     except Exception as e:
         print(f"Error reading config: {e}")
         return None
+
+
+def validate_password_client_side(password: str, requirements: dict) -> tuple:
+    """Client-side password validation matching server logic"""
+    import re
+
+    if not password:
+        return False, ["Password cannot be empty"]
+
+    if not requirements:
+        return False, ["Unable to load password requirements"]
+
+    fails = []
+
+    # Length check
+    min_length = requirements.get("min_length", 10)
+    if len(password) < min_length:
+        fails.append(f"Must be at least {min_length} characters long")
+
+    # Character requirements
+    if requirements.get("uppercase", True) and not re.search(r"[A-Z]", password):
+        fails.append("Must contain at least one uppercase letter")
+    if requirements.get("lowercase", True) and not re.search(r"[a-z]", password):
+        fails.append("Must contain at least one lowercase letter")
+    if requirements.get("digits", True) and not re.search(r"\d", password):
+        fails.append("Must contain at least one number")
+    if requirements.get("special", True) and not re.search(r"[\W_]", password):
+        fails.append("Must contain at least one special character")
+
+    # Blacklist check (simplified - read from config if needed)
+    password_lower = password.lower()
+    common_passwords = ["password", "123456", "qwerty", "admin", "letmein"]
+    for bad_password in common_passwords:
+        if bad_password in password_lower:
+            fails.append(f"Must not contain common words like '{bad_password}'")
+            break
+
+    return len(fails) == 0, fails
+
 
 def clean_error_message(error_str):
     """Clean up API error messages for user display"""
@@ -149,11 +190,38 @@ def create_app():
         password = request.form.get("password", "")
         confirm = request.form.get("confirm_password", "")
 
+        # Get current config at submission time
         password_requirements = get_password_requirements()
 
+        # Store original config hash from form
+        original_hash = request.form.get("config_hash", "")
+
+        # Get current config hash
+        current_config = config_status()
+        current_hash = current_config.get("hash", "")
+        current_requirements = current_config.get("requirements")
+
+        # Check if config changed during user session
+        if original_hash and original_hash != current_hash:
+            flash(
+                "Password requirements have been updated while you were on this page. Please review the new requirements below and try again.",
+                "warning")
+            return render_template("register.html",
+                                   password_requirements=current_requirements,
+                                   config_changed=True)
+
+        # Basic validation
         if password != confirm:
             flash("Passwords do not match", "danger")
-            return render_template("register.html", password_requirements=password_requirements)
+            return render_template("register.html", password_requirements=current_requirements or password_requirements)
+
+        # NEW: Validate password against CURRENT configuration
+        is_valid, validation_errors = validate_password_client_side(password,
+                                                                    current_requirements or password_requirements)
+        if not is_valid:
+            error_message = f"Password does not meet current requirements: {'; '.join(validation_errors)}"
+            flash(error_message, "danger")
+            return render_template("register.html", password_requirements=current_requirements or password_requirements)
 
         try:
             api.register(username, email, password)
@@ -162,7 +230,7 @@ def create_app():
         except api.ApiError as e:
             clean_message = clean_error_message(str(e))
             flash(clean_message, "danger")
-            return render_template("register.html", password_requirements=password_requirements)
+            return render_template("register.html", password_requirements=current_requirements or password_requirements)
 
     @app.get("/change-password")
     def change_password_form():
@@ -187,26 +255,49 @@ def create_app():
         new = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
 
-        print(f"DEBUG FLASK: About to call change_password API")
-
+        # Get current config at submission time
         password_requirements = get_password_requirements()
 
+        # Store original config hash from form
+        original_hash = request.form.get("config_hash", "")
+
+        # Get current config hash
+        current_config = config_status()
+        current_hash = current_config.get("hash", "")
+        current_requirements = current_config.get("requirements")
+
+        # Check if config changed during user session
+        if original_hash and original_hash != current_hash:
+            flash(
+                "Password requirements have been updated while you were on this page. Please review the new requirements below and try again.",
+                "warning")
+            return render_template("change_password.html",
+                                   password_requirements=current_requirements,
+                                   config_changed=True)
+
+        # Basic validation
         if new != confirm:
             flash("Passwords do not match", "danger")
             return render_template("change_password.html",
-                                   password_requirements=password_requirements)
+                                   password_requirements=current_requirements or password_requirements)
+
+        # NEW: Validate password against CURRENT configuration
+        is_valid, validation_errors = validate_password_client_side(new, current_requirements or password_requirements)
+        if not is_valid:
+            error_message = f"Password does not meet current requirements: {'; '.join(validation_errors)}"
+            flash(error_message, "danger")
+            return render_template("change_password.html",
+                                   password_requirements=current_requirements or password_requirements)
 
         try:
             api.change_password(username, current, new)
             flash("Password changed successfully", "success")
             return redirect(url_for("dashboard"))
         except api.ApiError as e:
-            print(f"DEBUG FLASK: Caught exception: {str(e)}")
             clean_message = clean_error_message(str(e))
-            print(f"DEBUG FLASK: Clean message: {clean_message}")
             flash(clean_message, "danger")
             return render_template("change_password.html",
-                                   password_requirements=password_requirements)
+                                   password_requirements=current_requirements or password_requirements)
 
     @app.get("/forgot-password")
     def forgot_password_form():
@@ -243,24 +334,54 @@ def create_app():
         new = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
 
-        print(f"DEBUG: Reset password attempt for email: {email}")
-
-        if new != confirm:
-            print("DEBUG: Password mismatch - adding flash message")
-            flash("Passwords does not match", "danger")
+        # NEW: Check if all fields are empty (initial page load/redirect)
+        if not email and not token and not new and not confirm:
             return redirect(url_for("reset_password_form"))
 
+        # Get current config at submission time
+        password_requirements = get_password_requirements()
+
+        # Store original config hash from form
+        original_hash = request.form.get("config_hash", "")
+
+        # Get current config hash
+        current_config = config_status()
+        current_hash = current_config.get("hash", "")
+        current_requirements = current_config.get("requirements")
+
+        # Check if config changed during user session
+        if original_hash and original_hash != current_hash:
+            flash(
+                "Password requirements have been updated while you were on this page. Please review the new requirements below and try again.",
+                "warning")
+            return render_template("reset_password.html",
+                                   password_requirements=current_requirements,
+                                   config_changed=True)
+
+        # Basic validation
+        if new != confirm:
+            flash("Passwords do not match", "danger")
+            return render_template("reset_password.html",
+                                   password_requirements=current_requirements or password_requirements)
+
+        # NEW: Validate password against CURRENT configuration
+        is_valid, validation_errors = validate_password_client_side(new, current_requirements or password_requirements)
+        if not is_valid:
+            error_message = f"Password does not meet current requirements: {'; '.join(validation_errors)}"
+            flash(error_message, "danger")
+            return render_template("reset_password.html",
+                                   password_requirements=current_requirements or password_requirements)
+
         try:
-            print("DEBUG: Calling API reset_password")
             result = api.reset_password(email, token, new)
-            print("DEBUG: API call successful")
             flash("Password reset successful. Please login.", "success")
             return redirect(url_for("login_form"))
 
         except api.ApiError as e:
-            print(f"DEBUG: API Error caught: {str(e)}")
-            flash(str(e), "danger")
-            return redirect(url_for("reset_password_form"))
+            clean_message = clean_error_message(str(e))
+            flash(clean_message, "danger")
+            return render_template("reset_password.html",
+                                   password_requirements=current_requirements or password_requirements)
 
     # ---------- Customers ----------
     @app.get("/add-customer")
@@ -289,6 +410,28 @@ def create_app():
         except api.ApiError as e:
             flash(str(e), "danger")
             return redirect(url_for("add_customer_form"))
+
+    @app.get("/api/config-status")
+    def config_status():
+        """Return hash of current password configuration for change detection"""
+
+        try:
+            config_path = '/config/password_policy.yaml'
+            with open(config_path, 'r', encoding='utf-8') as file:
+                content = file.read()
+
+            # Create hash of config content
+            config_hash = hashlib.md5(content.encode()).hexdigest()
+
+            # Also return current requirements for immediate update
+            password_reqs = get_password_requirements()
+
+            return {
+                "hash": config_hash,
+                "requirements": password_reqs
+            }
+        except Exception as e:
+            return {"error": str(e)}, 500
 
     @app.get("/plans")
     def plans():
