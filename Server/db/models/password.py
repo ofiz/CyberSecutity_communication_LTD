@@ -37,3 +37,4 @@ class Password(SQLModel, table=True):
     # Audit
     created_at: datetime = Field(sa_column=Column(DateTime, server_default=text("CURRENT_TIMESTAMP"), nullable=False))
     updated_at: Optional[datetime] = Field(default=None, sa_column=Column(DateTime, onupdate=datetime.utcnow))
+    policy_checked_at: Optional[datetime] = Field(default=None, sa_column=Column(DateTime))

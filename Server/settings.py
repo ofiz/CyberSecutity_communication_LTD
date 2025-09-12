@@ -11,6 +11,7 @@ class Settings:
     # App
     APP_NAME: str = os.getenv("APP_NAME", "CommunicationLTD")
     APP_VERSION: str = os.getenv("APP_VERSION", "1.0.0")
+    SECRET_KEY: str = os.getenv("SECRET_KEY", "1b788922f317816c113b3f6c0b7a9ef6d28ed246ba32fa6775aaecc8d62e088d")
 
     # CORS
     _cors = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")

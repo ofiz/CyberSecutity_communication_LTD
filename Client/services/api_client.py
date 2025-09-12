@@ -1,9 +1,39 @@
 import os, re, requests
 from urllib.parse import urljoin
 from dotenv import load_dotenv
+import json
+from typing import Optional
+
 
 load_dotenv()
 API_BASE = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/") + "/"
+
+_auth_token: Optional[str] = None
+
+class ApiError(Exception):
+    pass
+
+class PolicyViolationError(ApiError):
+    def __init__(self, message):
+        super().__init__(message)
+        self.requires_password_check = True
+
+def set_auth_token(token: str):
+    """Set the authentication token for subsequent requests"""
+    global _auth_token
+    _auth_token = token
+
+def clear_auth_token():
+    """Clear the authentication token"""
+    global _auth_token
+    _auth_token = None
+
+def get_auth_headers():
+    """Get headers with authentication token if available"""
+    headers = {"Content-Type": "application/json"}
+    if _auth_token:
+        headers["Authorization"] = f"Bearer {_auth_token}"
+    return headers
 
 
 class ApiError(Exception):
@@ -60,13 +90,15 @@ def register(username, email, password):
     return r.json()
 
 
-def login(username, password):
+def login(username, password, remember_me=False):
     r = requests.post(_url("/api/v1/auth/login"), json={
-        "username": username, "password": password
+        "username": username, "password": password, "remember_me": remember_me
+
     })
 
     print(f"DEBUG API: Login status code: {r.status_code}")
     if r.status_code >= 400:
+        clear_auth_token()
         try:
             print(f"DEBUG API: Login response JSON: {r.json()}")
         except:
@@ -92,13 +124,20 @@ def login(username, password):
 
         # Handle password policy violation
         if r.status_code == 426:
+            clear_auth_token()
             error = ApiError("Password policy violation - please update your password")
             error.requires_password_change = True
             raise error
 
         raise ApiError(detail or "Login failed")
 
-    return r.json()
+
+    result =  r.json()
+
+    if "access_token" in result:
+        set_auth_token(result["access_token"])
+
+    return result
 
 
 def change_password(username, current_password, new_password):
@@ -179,14 +218,22 @@ def reset_password(email, token, new_password):
 
 # ---------- Customers ----------
 def list_customers():
-    r = requests.get(_url("/api/v1/customers"))
+    r = requests.get(_url("/api/v1/customers"), headers=get_auth_headers())
+    if r.status_code == 401:
+        clear_auth_token()
+        raise ApiError("Authentication required")
+    elif r.status_code == 426:
+        clear_auth_token()
+        raise PolicyViolationError("Password policy check required")
     r.raise_for_status()
     return r.json()
 
-
 def create_customer(full_name, email, phone, plan_id=None):
     payload = {"full_name": full_name, "email": email, "phone": phone, "plan_id": plan_id}
-    r = requests.post(_url("/api/v1/customers"), json=payload)
+    r = requests.post(_url("/api/v1/customers"), json=payload, headers=get_auth_headers())
+    if r.status_code == 401:
+        clear_auth_token()
+        raise ApiError("Authentication required")
     if r.status_code >= 400:
         raise ApiError(_normalize_detail(r) or "Create failed")
     return r.json()
@@ -194,13 +241,49 @@ def create_customer(full_name, email, phone, plan_id=None):
 
 # ---------- Plans ----------
 def list_plans():
-    r = requests.get(_url("/api/v1/plans"))
+    r = requests.get(_url("/api/v1/plans"), headers=get_auth_headers())
+    if r.status_code == 401:
+        clear_auth_token()
+        raise ApiError("Authentication required")
     r.raise_for_status()
     return r.json()
 
 # ---------- Single Customer page for stored XSS presentation --------------
 def get_customer(customer_id):
-    r = requests.get(_url(f"/api/v1/customers/{customer_id}"))
+    r = requests.get(_url(f"/api/v1/customers/{customer_id}"), headers=get_auth_headers())
+    if r.status_code == 401:
+        clear_auth_token()
+        raise ApiError("Authentication required")
     if r.status_code >= 400:
         raise ApiError(_normalize_detail(r) or "Failed to fetch customer")
+    return r.json()
+
+
+def logout():
+    """Logout - clear the stored token"""
+    clear_auth_token()
+    return {"message": "Logged out successfully"}
+
+
+def refresh_token():
+    """Refresh the current access token"""
+    r = requests.post(_url("/api/v1/auth/refresh-token"), headers=get_auth_headers())
+    if r.status_code >= 400:
+        clear_auth_token()
+        raise ApiError(_normalize_detail(r) or "Token refresh failed")
+
+    result = r.json()
+    if "access_token" in result:
+        set_auth_token(result["access_token"])
+    return result
+
+
+def get_current_user():
+    """Get current user information"""
+    r = requests.get(_url("/api/v1/auth/me"), headers=get_auth_headers())
+    if r.status_code >= 400:
+        if r.status_code == 401:
+            clear_auth_token()
+            raise ApiError("Authentication required")
+        raise ApiError(_normalize_detail(r) or "Failed to get user info")
     return r.json()

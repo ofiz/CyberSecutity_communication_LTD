@@ -4,6 +4,8 @@ from pydantic import BaseModel, EmailStr, field_validator
 from sqlmodel import Session, select
 
 from ..core.security import sanitize_input
+from ..core.jwt_handler import get_current_user
+
 from ..db.session import get_session
 from ..db.models.customer import Customer
 from ..db.models.user import User
@@ -74,7 +76,7 @@ class CustomerUpdateIn(BaseModel):
 
 
 @router.post("", response_model=Customer)
-def create_customer(payload: CustomerCreateIn, db: Session = Depends(get_session)):
+def create_customer(payload: CustomerCreateIn, current_user: User = Depends(get_current_user), db: Session = Depends(get_session)):
     if payload.plan_id is not None:
         if not db.exec(select(Plan).where(Plan.id == payload.plan_id)).first():
             raise HTTPException(status_code=400, detail="plan_id not found")
@@ -100,12 +102,13 @@ def create_customer(payload: CustomerCreateIn, db: Session = Depends(get_session
 
 
 @router.get("", response_model=List[Customer])
-def list_customers(db: Session = Depends(get_session)):
+def list_customers(current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_session)):
     return db.exec(select(Customer)).all()
 
 
 @router.get("/{customer_id}", response_model=Customer)
-def get_customer(customer_id: int, db: Session = Depends(get_session)):
+def get_customer(customer_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_session)):
     cust = db.get(Customer, customer_id)
     if not cust:
         raise HTTPException(status_code=404, detail="Customer not found")

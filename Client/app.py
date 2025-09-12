@@ -112,13 +112,24 @@ def create_app():
 
     @app.get("/dashboard")
     def dashboard():
+        #customers = []
         if not session.get("username"):
             return redirect(url_for("login_form"))
-        customers = []
         try:
+            api.get_current_user()
             customers = api.list_customers()
+        except api.PolicyViolationError:
+            session["policy_violation"] = True
+            flash("Your password policy needs verification. Please log in again.", "warning")
+            return redirect(url_for("login_form"))
+        except api.ApiError:
+            session.clear()
+            flash("Session expired, please login again", "warning")
+            return redirect(url_for("login_form"))
         except Exception as e:
             flash(f"Error loading customers: {e}", "danger")
+            customers = []
+
         return render_template("dashboard.html", customers=customers)
 
     # ---------- Auth ----------
@@ -130,6 +141,7 @@ def create_app():
     def login_submit():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        remember_me = request.form.get("remember_me") == 'true'
 
         if "login_attempts" not in session or not isinstance(session["login_attempts"], dict):
             session["login_attempts"] = {}
@@ -137,9 +149,14 @@ def create_app():
         user_attempts = session["login_attempts"].get(username, 0)
 
         try:
-            data = api.login(username, password)
+            data = api.login(username, password, remember_me)
             session["username"] = data.get("username")
             session["login_attempts"][username] = 0
+
+            if data.get("access_token"):
+                session["token_expires"] = data.get("expires_in", 1800)  # 30 minutes default
+                session["remember_me"] = data.get("remember_me", False)
+
             flash("Login successful", "success")
             return redirect(url_for("dashboard"))
 
@@ -174,6 +191,7 @@ def create_app():
 
     @app.get("/logout")
     def logout():
+        api.logout()
         session.clear()
         flash("Logged out", "info")
         return redirect(url_for("login_form"))

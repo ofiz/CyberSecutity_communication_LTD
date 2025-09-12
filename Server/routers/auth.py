@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 import re
 from typing import Optional
+from ..core.jwt_handler import create_access_token, get_current_user
 
 from fastapi import APIRouter, Depends, HTTPException, Request, BackgroundTasks
 from pydantic import BaseModel, EmailStr, field_validator
@@ -62,6 +63,8 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     username: str
     password: str
+    remember_me: bool = False
+
 
     @field_validator("username")
     @classmethod
@@ -173,18 +176,17 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_session)):
         )
 
     # --- Verify password ---
+    # --- Verify password ---
     if verify_password(data.password, pwd.password_hash, pwd.password_salt):
-        # --- NEW: Check if current password meets current policy ---
+        # ---  Check if current password meets current policy ---
         is_policy_compliant, policy_violations = validate_password_with_details(data.password)
         print(f"DEBUG SERVER: Policy compliant: {is_policy_compliant}")
         print(f"DEBUG SERVER: Policy violations: {policy_violations}")
 
         if not is_policy_compliant:
-            # Get the policy message from config
+            # Build message for client
             cfg = get_password_config()
             policy_message = cfg.get("policy_message", {})
-
-            # Build dynamic requirements string
             requirements_parts = []
             if cfg["password_requirements"].get("uppercase"):
                 requirements_parts.append("uppercase letters")
@@ -196,27 +198,29 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_session)):
                 requirements_parts.append("special characters")
 
             requirements_text = ", ".join(requirements_parts)
-
-            # Format the requirements message with dynamic values
-            requirements_msg = policy_message.get("requirements_message",
-                                                  "Password must contain at least {min_length} characters including {requirements}. It cannot match common passwords or your previous {history_count} passwords.")
-
-            formatted_requirements = requirements_msg.format(
+            requirements_msg = policy_message.get(
+                "requirements_message",
+                "Password must contain at least {min_length} characters including {requirements}. "
+                "It cannot match common passwords or your previous {history_count} passwords."
+            ).format(
                 min_length=cfg["password_requirements"].get("min_length", 10),
                 requirements=requirements_text,
                 history_count=cfg["password_requirements"].get("history_count", 3)
             )
 
-            # Get main message
-            main_message = policy_message.get("non_compliant_message",
-                                              "Your current password no longer meets our updated security policy. For your account security, please update your password now.")
+            main_message = policy_message.get(
+                "non_compliant_message",
+                "Your current password no longer meets our updated security policy. "
+                "For your account security, please update your password now."
+            )
 
-            full_message = f"{main_message} {formatted_requirements}"
+            detail_response = {
+                "message": f"{main_message} {requirements_msg}",
+                "violations": policy_violations,
+                "requires_password_change": True
+            }
 
-            print(f"DEBUG SERVER: Full message: {full_message}")
-            print(f"DEBUG SERVER: About to raise 426 exception")
-
-            # Log the policy violation
+            # Log violation
             db.add(UserEvent(
                 user_id=user.id,
                 event_type=UserEventType.PASSWORD_POLICY_VIOLATION,
@@ -225,21 +229,25 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_session)):
             ))
             db.commit()
 
-            # Return special response indicating policy violation
-            detail_response = {
-                "message": full_message,
-                "violations": policy_violations,
-                "requires_password_change": True
-            }
-            print(f"DEBUG SERVER: Detail response: {detail_response}")
+            #  Reject login BEFORE issuing any token
+            raise HTTPException(status_code=426, detail=detail_response)
+            return  # <- safeguard: make sure function stops here
 
-            raise HTTPException(
-                status_code=426,  # Upgrade Required
-                detail=detail_response
-            )
-
+        # --- Only issue token if compliant ---
         handle_successful_login(pwd, user, db, ip=ip)
-        return {"message": "Login successful", "username": user.username}
+        token_data = create_access_token(
+            user_id=user.id,
+            username=user.username,
+            remember_me=data.remember_me
+        )
+        pwd.policy_checked_at = datetime.utcnow()
+        db.add(pwd)
+        db.commit()
+        return {
+            "message": "Login successful",
+            "username": user.username,
+            **token_data
+        }
 
     # --- Wrong password ---
     cfg = get_password_config()
@@ -436,3 +444,26 @@ def reset_password(data: ResetPasswordIn, db: Session = Depends(get_session)):
 
     db.commit()
     return {"detail": "Password reset successfully"}
+
+
+
+@router.post("/refresh-token")
+def refresh_token(current_user: User = Depends(get_current_user)):
+    """Refresh the access token for authenticated user"""
+    token_data = create_access_token(
+        user_id=current_user.id,
+        username=current_user.username,
+        remember_me=False
+    )
+    return token_data
+
+@router.get("/me")
+def get_current_user_info(current_user: User = Depends(get_current_user)):
+    """Get current user information"""
+    return {
+        "id": current_user.id,
+        "username": current_user.username,
+        "email": current_user.email,
+        "last_login_at": current_user.last_login_at,
+        "is_active": current_user.is_active
+    }
