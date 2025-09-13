@@ -11,7 +11,7 @@ class Settings:
     # App
     APP_NAME: str = os.getenv("APP_NAME", "CommunicationLTD")
     APP_VERSION: str = os.getenv("APP_VERSION", "1.0.0")
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "1b788922f317816c113b3f6c0b7a9ef6d28ed246ba32fa6775aaecc8d62e088d")
+    SECRET_KEY: str = os.getenv("SECRET_KEY")
 
     # CORS
     _cors = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
@@ -20,8 +20,8 @@ class Settings:
     # Database (MySQL)
     DB_HOST: str = os.getenv("DB_HOST", os.getenv("DATABASE_HOST", "db"))
     DB_PORT: str = os.getenv("DB_PORT", os.getenv("DATABASE_PORT", "3306"))
-    DB_USER: str = os.getenv("DB_USER", os.getenv("DATABASE_USER", "my_user"))
-    DB_PASSWORD: str = os.getenv("DB_PASSWORD", os.getenv("DATABASE_PASSWORD", "my_password"))
+    DB_USER: str = os.getenv("DB_USER", os.getenv("DATABASE_USER"))
+    DB_PASSWORD: str = os.getenv("DB_PASSWORD", os.getenv("DATABASE_PASSWORD"))
     DB_NAME: str = os.getenv("DB_NAME", os.getenv("DATABASE_NAME", "CommunicationLTD"))
     DB_CHARSET: str = os.getenv("DB_CHARSET", "utf8mb4")
 
@@ -43,7 +43,7 @@ class Settings:
     SMTP_SERVER: str = os.getenv("SMTP_SERVER", "smtp.gmail.com")
     SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
     SENDER_EMAIL: str = os.getenv("SENDER_EMAIL", "noreply@communicationltd.com")
-    SENDER_PASSWORD: str = os.getenv("SENDER_PASSWORD", "")
+    SENDER_PASSWORD: str = os.getenv("SENDER_PASSWORD")
     SENDER_NAME: str = os.getenv("SENDER_NAME", "Communication LTD")
     USE_TLS: bool = os.getenv("USE_TLS", "true").lower() == "true"
 
