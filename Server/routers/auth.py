@@ -354,7 +354,7 @@ def forgot_password(data: ForgotPasswordIn, background_tasks: BackgroundTasks, d
     db.commit()
 
     background_tasks.add_task(email_service.send_password_reset_email, user.email, token)
-    return {"detail": "If the email exists, a password reset token has been sent"}
+    return {"detail": "If the email exists in the system, a reset code was sent."}
 
 
 @router.post("/reset-password")

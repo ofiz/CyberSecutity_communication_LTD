@@ -326,7 +326,7 @@ def create_app():
         email = request.form.get("email", "").strip()
         try:
             api.forgot_password(email)
-            flash("If the email exists, a reset code was sent.", "info")
+            flash("If the email exists in the system, a reset code was sent.", "info")
         except api.ApiError as e:
             flash(str(e), "danger")
         return redirect(url_for("forgot_password_form"))
