@@ -52,8 +52,7 @@ def generate_reset_token() -> str:
 
 def sanitize_input(value: str) -> str:
     """
-    Encode HTML special characters to mitigate stored/reflective XSS.
-    Keeps the behavior conservative and predictable.
+   HTML escaping with quote=True prevents XSS attacks by encoding special characters
     """
     if value is None:
         return ""
@@ -64,7 +63,7 @@ def sanitize_input(value: str) -> str:
 def is_account_locked(password_record: Password) -> bool:
     """
     Check if account is currently locked due to failed login attempts.
-    Auto-unlock if lockout expired.
+    Auto-unlock if lockout expired - prevents brute force attacks.
     """
     if not password_record.is_locked:
         return False

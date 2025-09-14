@@ -17,7 +17,7 @@ engine = create_engine(
     pool_recycle=3600,  # refresh stale connections
 )
 
-
+#Context manager ensures proper database session cleanup and prevents connection leaks
 def get_session():
     with Session(engine) as session:
         yield session
