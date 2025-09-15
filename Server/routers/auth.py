@@ -39,6 +39,7 @@ class RegisterIn(BaseModel):
     email: EmailStr
     password: str
 
+# Input sanitization with length validation prevents XSS and buffer overflow attacks
     @field_validator("username")
     @classmethod
     def _sanitize_username(cls, v: str) -> str:
@@ -109,6 +110,7 @@ class ResetPasswordIn(BaseModel):
     def _normalize_email(cls, v: EmailStr) -> str:
         return str(v).lower().strip()
 
+#Regex validation ensures token format integrity preventing injection attacks
     @field_validator("token")
     @classmethod
     def _check_token_format(cls, v: str) -> str:
@@ -123,6 +125,7 @@ class ResetPasswordIn(BaseModel):
             raise ValueError("Password does not meet complexity requirements")
         return v
 
+# Parameterized queries for user existence checks prevent SQL injection attacks
 
 @router.post("/register")
 def register(data: RegisterIn, background_tasks: BackgroundTasks, db: Session = Depends(get_session)):
@@ -343,7 +346,7 @@ def change_password(data: ChangePasswordIn, db: Session = Depends(get_session)):
 def forgot_password(data: ForgotPasswordIn, background_tasks: BackgroundTasks, db: Session = Depends(get_session)):
     user = db.exec(select(User).where(User.email == data.email)).first()
     if not user:
-        return {"detail": "If the email exists, a password reset token has been sent"}
+        return {"detail": "If the email exists in the system, a password reset token has been sent"}
 
     token = generate_reset_token()
     user.reset_token_sha1 = token

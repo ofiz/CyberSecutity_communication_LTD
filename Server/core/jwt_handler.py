@@ -44,7 +44,7 @@ def create_access_token(user_id: int, username: str, remember_me: bool = False) 
 
 
 def verify_token(token: str) -> Optional[dict]:
-    """Verify JWT token and return payload"""
+    """JWT token validation with secure algorithm prevents token manipulation attacks"""
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
         return payload

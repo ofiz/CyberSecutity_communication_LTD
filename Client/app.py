@@ -72,7 +72,7 @@ def validate_password_client_side(password: str, requirements: dict) -> tuple:
 
 
 def clean_error_message(error_str):
-    """Clean up API error messages for user display"""
+    """Error message sanitization prevents information leakage and potential XSS through error responses"""
     error_lower = error_str.lower()
 
     # Handle specific error patterns

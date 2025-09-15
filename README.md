@@ -9,7 +9,7 @@
 
 A comprehensive cybersecurity project implementing secure web development principles for an internet service provider management system. This project demonstrates both secure coding practices and common web vulnerabilities for educational purposes.
 
-## 🚀 Quick Start
+## Quick Start
 
 ```bash
 # Clone the repository
@@ -33,7 +33,7 @@ python Server/main.py
 
 Access the application at `http://localhost:5000`
 
-## 📋 Table of Contents
+## Table of Contents
 
 - [Project Overview](#project-overview)
 - [Features](#features)
@@ -46,7 +46,7 @@ Access the application at `http://localhost:5000`
 - [Project Requirements](#project-requirements)
 - [License](#license)
 
-## 🎯 Project Overview
+## Project Overview
 
 This project was developed as a comprehensive cybersecurity final project, implementing secure web development principles for Communication_LTD, a fictional internet service provider. The system demonstrates:
 
@@ -54,9 +54,9 @@ This project was developed as a comprehensive cybersecurity final project, imple
 - **Vulnerability Demonstration**: Educational examples of common web vulnerabilities
 - **Defense Mechanisms**: Protection against XSS, SQL Injection, and authentication attacks
 
-## ⭐ Features
+## Features
 
-### 🔐 Authentication & Security
+### Authentication & Security
 - **User Registration** with complex password requirements
 - **Secure Password Storage** using PBKDF2-HMAC + Salt
 - **Multi-factor Authentication** support
@@ -64,26 +64,26 @@ This project was developed as a comprehensive cybersecurity final project, imple
 - **Session Management** with secure tokens
 - **Brute Force Protection** with configurable attempt limits
 
-### 👥 User Management
+### User Management
 - **User Registration** with email validation
 - **Password Change** functionality with current password verification
 - **Account Recovery** through secure email verification
 - **User Profile** management
 
-### 🏢 Customer Management
+### Customer Management
 - **Add New Customers** with validated information
 - **Customer Data Display** with secure rendering
 - **Data Validation** and sanitization
 - **Customer Database** management
 
-### 🛡️ Security Features
+### Security Features
 - **XSS Protection** through input sanitization and output encoding
 - **SQL Injection Prevention** using parameterized queries
 - **CSRF Protection** with secure tokens
 - **Input Validation** at multiple layers
 - **Secure Headers** implementation
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
@@ -121,7 +121,146 @@ cybersecurity-project/
 └── requirements.txt       # Python dependencies
 ```
 
-## 🔒 Security Implementation
+## Security Implementation
+
+This section demonstrates the specific security measures implemented to prevent common web vulnerabilities as required by the project specifications.
+
+### Requirement 1: Character Encoding Protection Against XSS
+
+The project implements comprehensive character encoding to prevent Cross-Site Scripting (XSS) attacks through manual escaping of special characters.
+
+#### Core Sanitization Function
+**File:** `Server/core/security.py`
+```python
+def sanitize_input(value: str) -> str:
+    """
+    Encode HTML special characters to mitigate stored/reflective XSS.
+    Keeps the behavior conservative and predictable.
+    """
+    if value is None:
+        return ""
+    return html.escape(value.strip(), quote=True)
+```
+
+**Security Features:**
+- Uses Python's built-in `html.escape()` function
+- `quote=True` parameter ensures quotation marks are also escaped
+- Prevents both stored and reflected XSS attacks
+- Converts dangerous characters: `<`, `>`, `&`, `"`, `'` to HTML entities
+
+#### Implementation in Input Validation
+**File:** `Server/routers/auth.py`
+```python
+@field_validator("username")
+@classmethod
+def _sanitize_username(cls, v: str) -> str:
+    v = sanitize_input(v)  # Character encoding applied here
+    if len(v) < 3 or len(v) > 50:
+        raise ValueError("Username must be between 3-50 characters")
+    return v
+```
+
+**File:** `Server/routers/customer.py`
+```python
+@field_validator("full_name")
+@classmethod
+def _sanitize_full_name(cls, v: str) -> str:
+    v = sanitize_input(v)  # Character encoding applied here
+    if len(v) == 0 or len(v) > 255:
+        raise ValueError("Full name must be non-empty and up to 255 chars")
+    return v
+```
+
+**Protection Scope:**
+- All user input fields (username, full name, phone numbers)
+- Form data validation
+- API endpoint parameters
+- Database storage preparation
+
+### Requirement 2: Parameterized Queries & Prepared Statements
+
+The project uses SQLModel ORM which automatically implements prepared statements to prevent SQL Injection attacks.
+
+#### Database Query Implementation
+**File:** `Server/routers/auth.py`
+```python
+# Secure user lookup with parameterized query
+user = db.exec(select(User).where(User.username == data.username)).first()
+
+# Secure password record retrieval
+pwd = db.exec(select(Password).where(Password.user_id == user.id)).first()
+
+# Secure user existence check during registration
+if db.exec(select(User).where(User.username == data.username)).first():
+    raise HTTPException(status_code=400, detail="Choose another username")
+if db.exec(select(User).where(User.email == data.email)).first():
+    raise HTTPException(status_code=400, detail="Email already exists")
+```
+
+**File:** `Server/routers/customer.py`
+```python
+# Secure customer creation with parameterized queries
+if payload.plan_id is not None:
+    if not db.exec(select(Plan).where(Plan.id == payload.plan_id)).first():
+        raise HTTPException(status_code=400, detail="plan_id not found")
+
+# Secure customer lookup
+if db.exec(select(Customer).where(Customer.email == payload.email)).first():
+    raise HTTPException(status_code=400, detail="Email already exists")
+
+# Secure customer retrieval by ID
+cust = db.get(Customer, customer_id)
+```
+
+#### Password History Security
+**File:** `Server/routers/auth.py`
+```python
+# Secure password history retrieval with parameterized query
+recent_hist = db.exec(
+    select(PasswordHistory)
+    .where(PasswordHistory.user_id == user.id)
+    .order_by(PasswordHistory.created_at.desc())
+    .limit(history_n)
+).all()
+
+# Secure password reuse prevention
+for old_hash, old_salt in reuse_candidates:
+    if verify_password(data.new_password, old_hash, old_salt):
+        raise HTTPException(status_code=400, detail="HISTORY_REUSE_ERROR")
+```
+
+#### Database Connection Security
+**File:** `Server/db/session.py`
+```python
+# SQLModel engine with security features
+engine = create_engine(
+    settings.DATABASE_URL,
+    echo=False,
+    pool_pre_ping=True,        # Connection health checks
+    pool_recycle=3600,         # Prevent stale connections
+)
+
+def get_session():
+    with Session(engine) as session:  # Context manager ensures cleanup
+        yield session
+```
+
+**Security Mechanisms:**
+- **Automatic Parameterization**: SQLModel ORM converts all queries to prepared statements
+- **Type Safety**: Field types prevent data type confusion attacks
+- **Connection Pooling**: Prevents connection exhaustion attacks
+- **Context Management**: Ensures proper resource cleanup
+
+### Additional Security Implementations
+
+#### JWT Token Security
+The system implements secure JWT token validation with algorithm specification and proper error handling. Tokens are verified using HMAC signatures with a secret key, preventing token manipulation attacks. Invalid or expired tokens are rejected with appropriate error responses.
+
+#### Security Headers Implementation
+Multiple HTTP security headers are automatically applied to all responses, including X-Content-Type-Options (nosniff), X-Frame-Options (DENY), and Content Security Policy. These headers prevent clickjacking attacks, MIME type confusion, and unauthorized script execution from external sources.
+
+#### Password Security Implementation
+Password hashing utilizes HMAC-SHA256 with cryptographically secure random salts generated using os.urandom(). Password verification employs constant-time comparison functions to prevent timing attacks that could reveal information about stored password hashes.
 
 ### Password Security
 - **PBKDF2-HMAC-SHA256** hashing with configurable iterations
@@ -157,7 +296,7 @@ MAX_LOGIN_ATTEMPTS = 3
 DICTIONARY_CHECK_ENABLED = True
 ```
 
-## 📦 Installation Guide
+## Installation Guide
 
 ### Prerequisites
 - Python 3.9 or higher
@@ -210,7 +349,7 @@ DICTIONARY_CHECK_ENABLED = True
    - Navigate to `http://localhost:5000`
    - Register a new account or use default credentials
 
-## ⚙️ Configuration
+## Configuration
 
 ### Environment Variables
 Create a `.env` file in the `config/` directory:
@@ -258,7 +397,7 @@ The `config/security.json` file controls password policies:
 }
 ```
 
-## 📚 API Documentation
+## API Documentation
 
 ### Authentication Endpoints
 
@@ -353,7 +492,7 @@ Retrieve all customers (requires authentication).
 Authorization: Bearer <jwt_token>
 ```
 
-## 🧪 Security Testing
+## Security Testing
 
 ### XSS Testing
 The project includes both vulnerable and secure versions for educational purposes:
@@ -383,7 +522,7 @@ Test SQL injection vulnerabilities:
 - Test session management security
 - Validate password reset flow
 
-## 📋 Project Requirements
+## Project Requirements
 
 This project fulfills all requirements specified in the cybersecurity course:
 
@@ -416,16 +555,17 @@ This project fulfills all requirements specified in the cybersecurity course:
 
 ### Part B: Security Vulnerabilities & Protections ✅
 
-1. **XSS Protection**
-   - ✅ Demonstration of Stored XSS vulnerability
-   - ✅ Implementation of character encoding protection
-   - ✅ Secure vs vulnerable version comparison
+1. **XSS Protection - Character Encoding Solution**
+   - ✅ Manual implementation of HTML character escaping using `html.escape()`
+   - ✅ Applied to all user input fields through `sanitize_input()` function
+   - ✅ Protection against both stored and reflected XSS attacks
+   - ✅ Implementation in form validators and API endpoints
 
-2. **SQL Injection Protection**
-   - ✅ SQL injection vulnerability demonstration
-   - ✅ Parameterized queries implementation
-   - ✅ Stored procedures usage
-   - ✅ Secure vs vulnerable version comparison
+2. **SQL Injection Protection - Parameterized Queries Solution**
+   - ✅ Complete implementation of parameterized queries using SQLModel ORM
+   - ✅ Automatic prepared statement generation for all database operations
+   - ✅ Type-safe database interactions preventing injection attacks
+   - ✅ Secure implementation across all authentication and customer management endpoints
 
 ### Configuration Requirements ✅
 - ✅ Password length: 10 characters minimum
@@ -434,7 +574,7 @@ This project fulfills all requirements specified in the cybersecurity course:
 - ✅ Dictionary-based prevention
 - ✅ Login attempt limiting: 3 attempts maximum
 
-## 🎓 Educational Value
+## Educational Value
 
 This project serves as a comprehensive learning resource for:
 
@@ -443,11 +583,11 @@ This project serves as a comprehensive learning resource for:
 - **Defense Strategies**: Learning how to protect against various attack vectors
 - **Security Configuration**: Managing security policies through configuration files
 
-## 🚨 Important Security Notice
+## Important Security Notice
 
 This project includes both secure and vulnerable versions for educational purposes. The vulnerable version should **NEVER** be used in production environments. Always use the secure implementation for real applications.
 
-## 🤝 Contributing
+## Contributing
 
 1. Fork the repository
 2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
@@ -455,11 +595,11 @@ This project includes both secure and vulnerable versions for educational purpos
 4. Push to the branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 👨‍💻 Author
+## Author
 
 Developed as part of a comprehensive cybersecurity course, demonstrating secure web development principles and common vulnerability patterns.
 

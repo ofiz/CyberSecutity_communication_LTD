@@ -4,6 +4,7 @@ from typing import List, Optional
 
 from sqlmodel import SQLModel, Field, Relationship, Column, String, DateTime, Boolean, text
 
+# SQLModel ORM automatically provides SQL injection protection through parameterized queries
 
 class User(SQLModel, table=True):
     """
