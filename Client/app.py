@@ -96,9 +96,17 @@ def clean_error_message(error_str):
         return "Username already exists. Please choose a different username."
     elif "email already exists" in error_lower:
         return "Email address is already registered. Please use a different email."
+    elif "username must be between" in error_lower:
+        return "Please choose a username between 3-50 characters."
+    elif "value error" in error_lower and "username" in error_lower:
+        return "Invalid username format. Please use only valid characters."
+    elif "full name must be" in error_lower:
+        return "Please enter a valid full name."
+    elif "phone number too long" in error_lower:
+        return "Please enter a valid phone number."
     else:
-        # Return the original message if no pattern matches
-        return error_str
+        # Return sanitized generic message
+        return "Please check your input and try again."
 
 def create_app():
     app = Flask(__name__, static_folder="static", template_folder="templates")
