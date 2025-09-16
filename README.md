@@ -1,141 +1,239 @@
 # Communication_LTD - Cybersecurity Project
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Python](https://img.shields.io/badge/python-3.9+-blue.svg)
-![Flask](https://img.shields.io/badge/Flask-3.1.2-green.svg)
+![Python](https://img.shields.io/badge/python-3.11+-blue.svg)
+![FastAPI](https://img.shields.io/badge/FastAPI-latest-green.svg)
+![Docker](https://img.shields.io/badge/docker-ready-brightgreen.svg)
+![MySQL](https://img.shields.io/badge/MySQL-8.0-orange.svg?logo=mysql&logoColor=white)
 ![Security](https://img.shields.io/badge/security-enhanced-brightgreen.svg)
-![Project](https://img.shields.io/badge/project-cybersecurity-red.svg)
-![Status](https://img.shields.io/badge/status-educational-yellow.svg)
+![HMAC-SHA256](https://img.shields.io/badge/HMAC--SHA256-password_hashing-red.svg)
+![JWT](https://img.shields.io/badge/JWT-authentication-yellow.svg)
+![XSS](https://img.shields.io/badge/XSS-protected-brightgreen.svg)
+![SQLi](https://img.shields.io/badge/SQL_Injection-protected-brightgreen.svg)
+![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
 
-A comprehensive cybersecurity project implementing secure web development principles for an internet service provider management system. This project demonstrates both secure coding practices and common web vulnerabilities for educational purposes.
+## Project Overview
+A comprehensive cybersecurity project implementing secure web development principles for an Internet Service Provider management system. This project demonstrates enterprise-grade security measures and protection against common web vulnerabilities for educational purposes.
 
-## Quick Start
+Communication_LTD is a secure Internet Service Provider management system developed as a comprehensive cybersecurity final project. The system demonstrates both secure coding practices and protection mechanisms against common web vulnerabilities including XSS and SQL Injection attacks.
 
-```bash
-# Clone the repository
-git clone <repository-url>
-cd cybersecurity-project
+The project implements enterprise-grade security measures while maintaining educational value by providing examples of both secure and vulnerable code patterns for learning purposes.
 
-# Set up virtual environment
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure the application
-cp config/.env.example config/.env
-# Edit config/.env with your settings
-
-# Run the application
-python Server/main.py
-```
-
-Access the application at `http://localhost:5000`
 
 ## Table of Contents
 
 - [Project Overview](#project-overview)
-- [Features](#features)
+- [Key Features](#key-features)
+- [Technology Stack](#technology-stack)
 - [Architecture](#architecture)
-- [Security Implementation](#security-implementation)
+- [Security Implementation Details](#security-implementation-details)
 - [Installation Guide](#installation-guide)
 - [Configuration](#configuration)
 - [API Documentation](#api-documentation)
-- [Security Testing](#security-testing)
-- [Project Requirements](#project-requirements)
-- [License](#license)
 
-## Project Overview
+## Key Features
 
-This project was developed as a comprehensive cybersecurity final project, implementing secure web development principles for Communication_LTD, a fictional internet service provider. The system demonstrates:
+### 🔐 **Enterprise-Grade Authentication & Authorization**
+- **User Registration** with comprehensive email validation and policy enforcement
+- **Complex Password Requirements** with configurable YAML-based policy management
+- **HMAC-SHA256 Password Hashing** with per-user cryptographic salt (32-byte random salt)
+- **Multi-Layer Account Security** with progressive lockout protection
+- **JWT Token Authentication** with secure session management
+- **Password Reset Flow** using SHA-1 verification codes (per project requirements)
+- **Password History Tracking** preventing reuse of last N passwords
+- **Dictionary-Based Password Blacklist** protection
 
-- **Secure Development Practices**: Implementation of industry-standard security measures
-- **Vulnerability Demonstration**: Educational examples of common web vulnerabilities
-- **Defense Mechanisms**: Protection against XSS, SQL Injection, and authentication attacks
+### 🛡️ **Comprehensive Security Measures**
+- **XSS Protection** through systematic HTML character encoding and input sanitization
+- **SQL Injection Prevention** using parameterized queries and SQLModel ORM
+- **HTTP Security Headers** including CSP, X-Frame-Options, and X-Content-Type-Options
+- **CORS Configuration** with strict origin validation
+- **Input Validation** with Pydantic models and custom field validators
+- **Audit Logging** with comprehensive UserEvent tracking system
 
-## Features
+### 👥 **Customer Management System**
+- **Secure Customer Creation** with validated information and duplicate prevention
+- **Customer Data Display** with proper encoding and XSS protection
+- **Plan Management** with referential integrity and validation
+- **Database Relationships** with proper foreign key constraints
 
-### Authentication & Security
-- **User Registration** with complex password requirements
-- **Secure Password Storage** using PBKDF2-HMAC + Salt
-- **Multi-factor Authentication** support
-- **Password Reset Flow** with SHA-1 verification codes
-- **Session Management** with secure tokens
-- **Brute Force Protection** with configurable attempt limits
+### 🐳 **Production-Ready Deployment**
+- **Docker Containerization** with multi-service architecture
+- **MySQL Database** with health checks and automatic initialization
+- **Environment Configuration** with comprehensive settings management
+- **Logging & Monitoring** with structured error handling
 
-### User Management
-- **User Registration** with email validation
-- **Password Change** functionality with current password verification
-- **Account Recovery** through secure email verification
-- **User Profile** management
+## Technology Stack
 
-### Customer Management
-- **Add New Customers** with validated information
-- **Customer Data Display** with secure rendering
-- **Data Validation** and sanitization
-- **Customer Database** management
+### Backend
+- **FastAPI**: Modern Python web framework with automatic API documentation
+- **SQLModel**: Type-safe ORM with Pydantic integration for data validation
+- **PyMySQL**: MySQL database connector with connection pooling
+- **Uvicorn**: High-performance ASGI server
+- **Python-JOSE**: JWT token handling with cryptographic signatures
 
-### Security Features
-- **XSS Protection** through input sanitization and output encoding
-- **SQL Injection Prevention** using parameterized queries
-- **CSRF Protection** with secure tokens
-- **Input Validation** at multiple layers
-- **Secure Headers** implementation
+### Frontend
+- **Flask**: Lightweight Python web framework for UI
+- **Jinja2**: Template engine with automatic HTML escaping
+- **HTML5/CSS3**: Modern responsive web interface
+
+### Database
+- **MySQL 8.0**: Production-grade relational database
+- **Database Migration**: Automatic schema creation and seeding
+
+### Infrastructure
+- **Docker**: Containerization with multi-stage builds
+- **Docker Compose**: Multi-service orchestration with health checks
+- **Alpine Linux**: Lightweight container base images
 
 ## Architecture
 
 ```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│                 │    │                 │    │                 │
-│  Client Layer   │◄──►│  Server Layer   │◄──►│  Database Layer │
-│   (Templates)   │    │    (Flask)      │    │     (SQLite)    │
-│                 │    │                 │    │                 │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-        ▲                        ▲                        ▲
-        │                        │                        │
-        │                        │                        │
-        │       ┌─────────────────┐                       │
-        └──────►│  Static Assets  │                       │
-                │   (CSS/JS)      │                       │
-                └─────────────────┘                       │
-                                          ┌─────────────────┐
-                                          │  Configuration  │◄─┘
-                                          │     Files       │
-                                          └─────────────────┘
+┌─────────────────────┐    ┌─────────────────────┐    ┌─────────────────────┐
+│                     │    │                     │    │                     │
+│   Flask Frontend    │◄──►│   FastAPI Backend   │◄──►│   MySQL Database    │
+│   (Port 5173)       │    │    (Port 8000)      │    │    (Port 3306)      │
+│                     │    │                     │    │                     │
+└─────────────────────┘    └─────────────────────┘    └─────────────────────┘
+          ▲                           ▲                           ▲
+          │                           │                           │
+          │                           │                           │
+          │         ┌─────────────────┐                           │
+          └────────►│  JWT Auth &     │◄───────────────────────── ┘
+                    │  Session Mgmt   │
+                    └─────────────────┘
+                              ▲
+                              │
+                    ┌─────────────────  ┐
+                    │  Security Layer   │
+                    │  - XSS Protection │
+                    │  - SQL Injection  │
+                    │  -Input Validation│
+                    │  - Audit Logging  │
+                    └─────────────────  ┘
 ```
 
 ### Project Structure
 ```
-cybersecurity-project/
-├── Client/                 # Frontend components
-│   ├── services/          # Client-side services
-│   ├── static/            # CSS, JS, images
-│   └── templates/         # HTML templates
-├── Server/                # Backend application
-│   ├── core/              # Core functionality
-│   ├── db/                # Database models and utilities
-│   │   └── models/        # Data models
-│   └── routers/           # API route handlers
-├── config/                # Configuration files
-└── requirements.txt       # Python dependencies
+Communication_LTD/
+├── Server/                    # FastAPI Backend Application
+│   ├── core/                 # Core security and utility modules
+│   │   ├── security.py       # XSS protection, password hashing
+│   │   ├── password_validator.py # Password policy management
+│   │   ├── jwt_handler.py    # JWT token management
+│   │   └── email_service.py  # Email notifications
+│   ├── db/                   # Database layer
+│   │   ├── models/           # SQLModel data models
+│   │   ├── session.py        # Database session management
+│   │   └── init_db.py        # Database initialization
+│   ├── routers/              # API route handlers
+│   │   ├── auth.py           # Authentication endpoints
+│   │   ├── customer.py       # Customer management
+│   │   └── plans.py          # Service plan management
+│   ├── main.py               # FastAPI application entry point
+│   ├── settings.py           # Configuration management
+│   └── Dockerfile            # Backend container configuration
+├── Client/                   # Flask Frontend Application
+│   ├── templates/            # Jinja2 HTML templates
+│   ├── static/               # CSS, JavaScript assets
+│   ├── app.py                # Flask application
+│   └── Dockerfile            # Frontend container configuration
+├── config/                   # Configuration files
+│   └── password_policy.yaml  # Security policy configuration
+├── docker-compose.yaml       # Multi-service orchestration
+└── .env.example              # Environment template
 ```
 
-## Security Implementation
+**Application URLs:**
+- **Backend API**: http://localhost:8000 (FastAPI with auto-docs at `/docs`)
+- **Frontend UI**: http://localhost:5173 (Flask web interface)
+- **MySQL Database**: localhost:3306
 
-This section demonstrates the specific security measures implemented to prevent common web vulnerabilities as required by the project specifications.
+## Installation Guide
 
-### Requirement 1: Character Encoding Protection Against XSS
+### Prerequisites
 
-The project implements comprehensive character encoding to prevent Cross-Site Scripting (XSS) attacks through manual escaping of special characters.
+- **Docker & Docker Compose** (v20.10+)
+- **Git** for repository cloning
+- **Modern Web Browser** (Chrome, Firefox, Edge, or Safari)
 
-#### Core Sanitization Function
-**File:** `Server/core/security.py`
+### Complete Installation Steps
+
+#### 1. Repository Setup
+
+```bash
+# Clone the repository
+git clone <repository-url>
+cd Communication_LTD
+
+```
+
+#### 2. Environment Configuration
+
+```bash
+# Copy environment template
+cp .env.example .env
+
+# Edit configuration (required)
+nano .env  # or use your preferred editor
+```
+
+**Required Environment Variables:**
+```bash
+# Application Settings
+APP_NAME=CommunicationLTD
+APP_VERSION=1.0.0
+SECRET_KEY=your_secure_secret_key_here
+
+# Database Configuration (MySQL)
+DB_HOST=db
+DB_PORT=3306
+DB_USER=secure_user_name
+MYSQL_USER=secure_user_name
+DB_PASSWORD=secure_password_here
+MYSQL_PASSWORD=secure_password_here
+MYSQL_ROOT_PASSWORD=root_password_here
+DB_NAME=CommunicationLTD
+
+# Email Configuration (for password reset)
+SMTP_SERVER=smtp.gmail.com
+SMTP_PORT=587
+SENDER_EMAIL=your_email@gmail.com
+SENDER_PASSWORD=your_app_password
+SENDER_NAME="Communication LTD"
+USE_TLS=true
+
+# Security Configuration
+CONFIG_DIR=./config
+PASSWORD_POLICY_FILE=password_policy.yaml
+CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+API_BASE_URL=http://app:8000
+
+```
+
+#### 3. Docker Deployment
+
+```bash
+# Build and start all services
+docker-compose up --build -d
+
+```
+
+## Security Implementation Details
+
+This section demonstrates the comprehensive security measures implemented to protect against common web vulnerabilities as required by the cybersecurity project specifications.
+
+### XSS Protection Through Character Encoding
+
+The system implements systematic HTML character encoding to prevent Cross-Site Scripting (XSS) attacks through manual escaping of special characters.
+
+#### Secure Implementation
+
+**Core Sanitization Function (`Server/core/security.py`):**
 ```python
 def sanitize_input(value: str) -> str:
     """
-    Encode HTML special characters to mitigate stored/reflective XSS.
-    Keeps the behavior conservative and predictable.
+    HTML escaping with quote=True prevents XSS attacks by encoding special characters
     """
     if value is None:
         return ""
@@ -143,46 +241,33 @@ def sanitize_input(value: str) -> str:
 ```
 
 **Security Features:**
-- Uses Python's built-in `html.escape()` function
-- `quote=True` parameter ensures quotation marks are also escaped
-- Prevents both stored and reflected XSS attacks
-- Converts dangerous characters: `<`, `>`, `&`, `"`, `'` to HTML entities
+- Uses Python's built-in `html.escape()` function for reliable character encoding
+- `quote=True` parameter ensures quotation marks are also escaped (`"` → `&quot;`, `'` → `&#x27;`)
+- Converts dangerous characters: `<` → `&lt;`, `>` → `&gt;`, `&` → `&amp;`
+- Applied systematically across all user input validation points
 
-#### Implementation in Input Validation
-**File:** `Server/routers/auth.py`
+#### Vulnerable Implementation
+
+<!-- PLACEHOLDER: Insert vulnerable XSS code here -->
 ```python
-@field_validator("username")
-@classmethod
-def _sanitize_username(cls, v: str) -> str:
-    v = sanitize_input(v)  # Character encoding applied here
-    if len(v) < 3 or len(v) > 50:
-        raise ValueError("Username must be between 3-50 characters")
-    return v
+# TODO: Add vulnerable version that accepts raw input without sanitization
 ```
 
-**File:** `Server/routers/customer.py`
-```python
-@field_validator("full_name")
-@classmethod
-def _sanitize_full_name(cls, v: str) -> str:
-    v = sanitize_input(v)  # Character encoding applied here
-    if len(v) == 0 or len(v) > 255:
-        raise ValueError("Full name must be non-empty and up to 255 chars")
-    return v
+#### Test Case: Stored XSS Attack
+
+**Malicious Payload:**
+```html
+<script>alert('XSS Attack!')</script>
+
+
 ```
+### SQL Injection Prevention Through Parameterized Queries
 
-**Protection Scope:**
-- All user input fields (username, full name, phone numbers)
-- Form data validation
-- API endpoint parameters
-- Database storage preparation
+The system uses SQLModel ORM which automatically implements parameterized queries (prepared statements) to prevent SQL Injection attacks.
 
-### Requirement 2: Parameterized Queries & Prepared Statements
+#### Secure Implementation
 
-The project uses SQLModel ORM which automatically implements prepared statements to prevent SQL Injection attacks.
-
-#### Database Query Implementation
-**File:** `Server/routers/auth.py`
+**Database Query Security (`Server/routers/auth.py`):**
 ```python
 # Secure user lookup with parameterized query
 user = db.exec(select(User).where(User.username == data.username)).first()
@@ -196,41 +281,37 @@ if db.exec(select(User).where(User.username == data.username)).first():
 if db.exec(select(User).where(User.email == data.email)).first():
     raise HTTPException(status_code=400, detail="Email already exists")
 ```
+These database operations use SQLModel ORM's automatic parameterized queries to prevent SQL injection attacks by treating user input as data parameters rather than executable SQL code. The .where() clauses automatically bind values like data.username as safe parameters, ensuring that malicious payloads such as admin'; DROP TABLE users; -- are treated as literal strings instead of SQL commands. This approach provides comprehensive SQL injection protection without requiring manual input sanitization since the ORM handles all parameterization automatically.
 
-**File:** `Server/routers/customer.py`
+#### Vulnerable Implementation
+
+<!-- PLACEHOLDER: Insert vulnerable SQL injection code here -->
 ```python
-# Secure customer creation with parameterized queries
-if payload.plan_id is not None:
-    if not db.exec(select(Plan).where(Plan.id == payload.plan_id)).first():
-        raise HTTPException(status_code=400, detail="plan_id not found")
-
-# Secure customer lookup
-if db.exec(select(Customer).where(Customer.email == payload.email)).first():
-    raise HTTPException(status_code=400, detail="Email already exists")
-
-# Secure customer retrieval by ID
-cust = db.get(Customer, customer_id)
+# TODO: Add vulnerable version with string concatenation queries
 ```
 
-#### Password History Security
-**File:** `Server/routers/auth.py`
-```python
-# Secure password history retrieval with parameterized query
-recent_hist = db.exec(
-    select(PasswordHistory)
-    .where(PasswordHistory.user_id == user.id)
-    .order_by(PasswordHistory.created_at.desc())
-    .limit(history_n)
-).all()
 
-# Secure password reuse prevention
-for old_hash, old_salt in reuse_candidates:
-    if verify_password(data.new_password, old_hash, old_salt):
-        raise HTTPException(status_code=400, detail="HISTORY_REUSE_ERROR")
+#### Test Case: SQL Injection Attack
+
+**Malicious Payload:**
+```sql
+admin'; DROP TABLE users; --
 ```
 
-#### Database Connection Security
-**File:** `Server/db/session.py`
+
+**Protection Mechanism:** SQLModel ORM automatically converts the query to a prepared statement:
+```sql
+SELECT * FROM users WHERE username = ? -- Parameter: "admin'; DROP TABLE users; --"
+```
+
+#### Test Case: Customer Data Manipulation
+
+**Malicious Payload:**
+```sql
+John'; DELETE FROM customers; --
+```
+
+**Database Connection Security (`Server/db/session.py`):**
 ```python
 # SQLModel engine with security features
 engine = create_engine(
@@ -246,363 +327,74 @@ def get_session():
 ```
 
 **Security Mechanisms:**
-- **Automatic Parameterization**: SQLModel ORM converts all queries to prepared statements
-- **Type Safety**: Field types prevent data type confusion attacks
-- **Connection Pooling**: Prevents connection exhaustion attacks
-- **Context Management**: Ensures proper resource cleanup
+- **Automatic Parameterization**: SQLModel ORM converts all queries to prepared statements by design
+- **Type Safety**: Pydantic models enforce strict data typing preventing type confusion attacks
+- **Connection Pooling**: Prevents connection exhaustion and ensures proper resource management
+- **Context Management**: Database sessions are properly closed preventing connection leaks
 
 ### Additional Security Implementations
 
+#### Password Security Architecture
+
+The system implements enterprise-grade password protection using HMAC-SHA256 with per-user cryptographic salts. Each password receives a unique 32-byte random salt generated using `os.urandom()` for cryptographic security. Password verification uses constant-time comparison functions to prevent timing attacks that could reveal information about stored password hashes. All salts are stored alongside password hashes in the database for verification purposes.
+
+#### Account Lockout Protection
+
+Progressive lockout protection prevents brute force attacks through configurable attempt thresholds and lockout durations. The system tracks failed login attempts per user account and automatically locks accounts after exceeding the maximum attempts (default: 3). Locked accounts remain inaccessible for a configurable duration (default: 15 minutes) before automatic unlock. All authentication attempts are logged with timestamps and IP addresses for audit purposes.
+
+#### HTTP Security Headers
+
+Comprehensive HTTP security headers protect against common web attacks including clickjacking, MIME type confusion, and cross-site scripting. The middleware automatically applies security headers to all responses: X-Content-Type-Options prevents MIME sniffing attacks, X-Frame-Options blocks iframe embedding, Content Security Policy restricts resource loading, and X-XSS-Protection enables browser-level XSS filtering. Special CSP rules are configured for API documentation endpoints while maintaining strict policies for application pages.
+
 #### JWT Token Security
-The system implements secure JWT token validation with algorithm specification and proper error handling. Tokens are verified using HMAC signatures with a secret key, preventing token manipulation attacks. Invalid or expired tokens are rejected with appropriate error responses.
 
-#### Security Headers Implementation
-Multiple HTTP security headers are automatically applied to all responses, including X-Content-Type-Options (nosniff), X-Frame-Options (DENY), and Content Security Policy. These headers prevent clickjacking attacks, MIME type confusion, and unauthorized script execution from external sources.
+Secure JWT token management provides stateless authentication with cryptographic signature verification. Tokens are signed using HMAC-SHA256 with a secret key and include configurable expiration times (default: 1 hour). The system validates token signatures, expiration times, and payload integrity on each request. Invalid or expired tokens are rejected with appropriate error responses to prevent unauthorized access.
 
-#### Password Security Implementation
-Password hashing utilizes HMAC-SHA256 with cryptographically secure random salts generated using os.urandom(). Password verification employs constant-time comparison functions to prevent timing attacks that could reveal information about stored password hashes.
+#### Audit Logging System
 
-### Password Security
-- **PBKDF2-HMAC-SHA256** hashing with configurable iterations
-- **Cryptographically secure** random salt generation
-- **Password complexity** requirements enforced
-- **Password history** tracking to prevent reuse
-- **Dictionary attack** prevention
+Comprehensive security event logging tracks all authentication activities and security-relevant actions. The UserEvent system records login attempts, password changes, account lockouts, and policy violations with timestamps, IP addresses, and event descriptions. This audit trail supports security monitoring, incident investigation, and compliance requirements.
 
-### Authentication Security
-- **Secure session management** with timeout
-- **Brute force protection** with account lockout
-- **Multi-layer validation** for user credentials
-- **Secure password reset** with time-limited tokens
 
-### Web Security
-- **Input sanitization** to prevent XSS attacks
-- **Parameterized queries** to prevent SQL injection
-- **CSRF protection** for state-changing operations
-- **Secure headers** implementation (CSP, HSTS, etc.)
 
-### Configuration-Based Security
-```python
-# Security configuration (config file managed)
-PASSWORD_MIN_LENGTH = 10
-PASSWORD_COMPLEXITY = {
-    'uppercase': True,
-    'lowercase': True, 
-    'digits': True,
-    'special_chars': True
-}
-PASSWORD_HISTORY_COUNT = 3
-MAX_LOGIN_ATTEMPTS = 3
-DICTIONARY_CHECK_ENABLED = True
-```
+**Configuration Options:**
+- **min_length**: Minimum password length (default: 10)
+- **uppercase/lowercase/digits/special**: Character class requirements
+- **history_count**: Number of previous passwords to prevent reuse
+- **max_login_attempts**: Failed login attempts before lockout
+- **lockout_duration_minutes**: Account lockout duration
+- **blacklist**: Common passwords to reject
+- **custom_regex**: Optional custom password validation pattern
 
-## Installation Guide
-
-### Prerequisites
-- Python 3.9 or higher
-- pip package manager
-- Virtual environment support
-
-### Step-by-Step Installation
-
-1. **Clone the Repository**
-   ```bash
-   git clone <repository-url>
-   cd cybersecurity-project
-   ```
-
-2. **Create Virtual Environment**
-   ```bash
-   python -m venv .venv
-   
-   # Activate virtual environment
-   # On Windows:
-   .venv\Scripts\activate
-   
-   # On macOS/Linux:
-   source .venv/bin/activate
-   ```
-
-3. **Install Dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Configuration Setup**
-   ```bash
-   cp config/.env.example config/.env
-   # Edit config/.env with your specific settings
-   ```
-
-5. **Database Initialization**
-   ```bash
-   python Server/db/init_db.py
-   ```
-
-6. **Run the Application**
-   ```bash
-   python Server/main.py
-   ```
-
-7. **Access the Application**
-   - Open your web browser
-   - Navigate to `http://localhost:5000`
-   - Register a new account or use default credentials
-
-## Configuration
-
-### Environment Variables
-Create a `.env` file in the `config/` directory:
-
-```env
-# Application Settings
-APP_SECRET_KEY=your_secret_key_here
-DEBUG=False
-PORT=5000
-
-# Database Configuration
-DATABASE_URL=sqlite:///communication_ltd.db
-
-# Security Settings
-PASSWORD_MIN_LENGTH=10
-MAX_LOGIN_ATTEMPTS=3
-SESSION_TIMEOUT=3600
-
-# Email Configuration (for password reset)
-SMTP_SERVER=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USERNAME=your_email@gmail.com
-SMTP_PASSWORD=your_app_password
-```
-
-### Security Configuration File
-The `config/security.json` file controls password policies:
-
-```json
-{
-  "password": {
-    "min_length": 10,
-    "require_uppercase": true,
-    "require_lowercase": true,
-    "require_digits": true,
-    "require_special": true,
-    "history_count": 3,
-    "dictionary_check": true
-  },
-  "authentication": {
-    "max_attempts": 3,
-    "lockout_duration": 1800,
-    "session_timeout": 3600
-  }
-}
-```
 
 ## API Documentation
 
-### Authentication Endpoints
+The system provides comprehensive REST API documentation with automatic OpenAPI/Swagger integration accessible at http://localhost:8000/docs.
 
-#### POST /register
-Register a new user account.
+### API Endpoints Overview
 
-**Request Body:**
-```json
-{
-  "username": "string",
-  "email": "string", 
-  "password": "string"
-}
-```
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| **Authentication** |
+| POST | `/api/v1/auth/register` | Register a new user account with username, email, and password validation |
+| POST | `/api/v1/auth/login` | Authenticate user credentials and return JWT access token |
+| POST | `/api/v1/auth/change-password` | Change user password with current password verification required |
+| POST | `/api/v1/auth/forgot-password` | Initiate password reset flow by sending verification token to email |
+| POST | `/api/v1/auth/reset-password` | Complete password reset using email verification token |
+| POST | `/api/v1/auth/refresh-token` | Refresh JWT access token for authenticated users |
+| GET | `/api/v1/auth/me` | Retrieve current authenticated user information and profile |
+| **Customer Management** |
+| POST | `/api/v1/customers` | Create new customer record with contact information and service plan |
+| GET | `/api/v1/customers` | Retrieve list of all customers with their subscription details |
+| GET | `/api/v1/customers/{id}` | Get specific customer information by customer ID |
+| PUT | `/api/v1/customers/{id}` | Update existing customer information and service plan |
+| DELETE | `/api/v1/customers/{id}` | Remove customer record from the system |
+| **Service Plans** |
+| GET | `/api/v1/plans` | Retrieve all available internet service plans with pricing and speeds |
 
-**Response:**
-```json
-{
-  "success": true,
-  "message": "User registered successfully",
-  "user_id": "integer"
-}
-```
+### Authentication Requirements
 
-#### POST /login
-Authenticate user credentials.
+Most endpoints require JWT authentication via the `Authorization: Bearer <token>` header. Public endpoints include user registration, login, password reset initiation, and service plan viewing.
 
-**Request Body:**
-```json
-{
-  "username": "string",
-  "password": "string"
-}
-```
+### Response Format
 
-**Response:**
-```json
-{
-  "success": true,
-  "message": "Login successful",
-  "token": "jwt_token_string"
-}
-```
-
-#### POST /forgot-password
-Initiate password reset flow.
-
-**Request Body:**
-```json
-{
-  "email": "string"
-}
-```
-
-#### POST /reset-password
-Complete password reset with verification code.
-
-**Request Body:**
-```json
-{
-  "email": "string",
-  "verification_code": "string",
-  "new_password": "string"
-}
-```
-
-### Customer Management Endpoints
-
-#### POST /customers
-Add a new customer (requires authentication).
-
-**Headers:**
-```
-Authorization: Bearer <jwt_token>
-```
-
-**Request Body:**
-```json
-{
-  "name": "string",
-  "email": "string",
-  "package": "string",
-  "sector": "string"
-}
-```
-
-#### GET /customers
-Retrieve all customers (requires authentication).
-
-**Headers:**
-```
-Authorization: Bearer <jwt_token>
-```
-
-## Security Testing
-
-### XSS Testing
-The project includes both vulnerable and secure versions for educational purposes:
-
-1. **Vulnerable Version**: Demonstrates stored XSS attacks
-   ```html
-   <!-- Example XSS payload -->
-   <script>alert('XSS Vulnerability!')</script>
-   ```
-
-2. **Secure Version**: Implements proper input sanitization and output encoding
-
-### SQL Injection Testing
-Test SQL injection vulnerabilities:
-
-1. **Vulnerable Endpoints**: Demonstrate SQL injection attacks
-   ```sql
-   -- Example SQL injection payload
-   admin'; DROP TABLE users; --
-   ```
-
-2. **Secure Implementation**: Uses parameterized queries and ORM
-
-### Authentication Testing
-- Test brute force protection
-- Verify password complexity requirements
-- Test session management security
-- Validate password reset flow
-
-## Project Requirements
-
-This project fulfills all requirements specified in the cybersecurity course:
-
-### Part A: Secure Development Principles ✅
-
-1. **User Registration System**
-   - ✅ User creation with username and email
-   - ✅ Complex password requirements (configurable)
-   - ✅ PBKDF2-HMAC + Salt password storage
-   - ✅ Email validation and storage
-
-2. **Password Change Functionality**
-   - ✅ Current password verification
-   - ✅ New password complexity validation
-
-3. **Login System**
-   - ✅ Username input validation
-   - ✅ Password verification
-   - ✅ Appropriate user feedback and responses
-
-4. **System Interface**
-   - ✅ New customer creation with validation
-   - ✅ Customer data display with security measures
-
-5. **Password Reset Flow**
-   - ✅ "Forgot Password" functionality
-   - ✅ Random value generation and email delivery
-   - ✅ SHA-1 verification code implementation
-   - ✅ Verification code validation system
-
-### Part B: Security Vulnerabilities & Protections ✅
-
-1. **XSS Protection - Character Encoding Solution**
-   - ✅ Manual implementation of HTML character escaping using `html.escape()`
-   - ✅ Applied to all user input fields through `sanitize_input()` function
-   - ✅ Protection against both stored and reflected XSS attacks
-   - ✅ Implementation in form validators and API endpoints
-
-2. **SQL Injection Protection - Parameterized Queries Solution**
-   - ✅ Complete implementation of parameterized queries using SQLModel ORM
-   - ✅ Automatic prepared statement generation for all database operations
-   - ✅ Type-safe database interactions preventing injection attacks
-   - ✅ Secure implementation across all authentication and customer management endpoints
-
-### Configuration Requirements ✅
-- ✅ Password length: 10 characters minimum
-- ✅ Password complexity: uppercase, lowercase, digits, special characters
-- ✅ Password history: 3 passwords
-- ✅ Dictionary-based prevention
-- ✅ Login attempt limiting: 3 attempts maximum
-
-## Educational Value
-
-This project serves as a comprehensive learning resource for:
-
-- **Secure Web Development**: Implementation of industry-standard security practices
-- **Vulnerability Assessment**: Understanding common web application vulnerabilities
-- **Defense Strategies**: Learning how to protect against various attack vectors
-- **Security Configuration**: Managing security policies through configuration files
-
-## Important Security Notice
-
-This project includes both secure and vulnerable versions for educational purposes. The vulnerable version should **NEVER** be used in production environments. Always use the secure implementation for real applications.
-
-## Contributing
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Author
-
-Developed as part of a comprehensive cybersecurity course, demonstrating secure web development principles and common vulnerability patterns.
-
----
-
-**Note**: This project is designed for educational purposes to demonstrate both secure coding practices and common web vulnerabilities. Use responsibly and always implement proper security measures in production applications.
+All API responses follow standard JSON format with appropriate HTTP status codes. Error responses include detailed validation messages and error codes for debugging purposes.
