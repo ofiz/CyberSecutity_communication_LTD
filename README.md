@@ -163,7 +163,7 @@ Communication_LTD/
 
 ```bash
 # Clone the repository
-git clone <repository-url>
+git clone <repository-url> #to run the unsecure version clone this: git clone <unsecured_repository-url>
 cd Communication_LTD
 
 ```
@@ -250,14 +250,22 @@ def sanitize_input(value: str) -> str:
 
 <!-- PLACEHOLDER: Insert vulnerable XSS code here -->
 ```python
-# TODO: Add vulnerable version that accepts raw input without sanitization
+def sanitize_input(value: str) -> str:
+    """
+    VULNERABLE VERSION - No HTML escaping allows XSS attacks
+    """
+    if value is None:
+        return ""
+    return value.strip()
 ```
 
 #### Test Case: Stored XSS Attack
 
 **Malicious Payload:**
+
+(insert in add customer in the name field and after this, click on the customer name in dashboard)
 ```html
-<script>alert('XSS Attack!')</script>
+<script>alert('XSS Attack!')</script> 
 
 
 ```
@@ -284,31 +292,32 @@ if db.exec(select(User).where(User.email == data.email)).first():
 These database operations use SQLModel ORM's automatic parameterized queries to prevent SQL injection attacks by treating user input as data parameters rather than executable SQL code. The .where() clauses automatically bind values like data.username as safe parameters, ensuring that malicious payloads such as admin'; DROP TABLE users; -- are treated as literal strings instead of SQL commands. This approach provides comprehensive SQL injection protection without requiring manual input sanitization since the ORM handles all parameterization automatically.
 
 #### Vulnerable Implementation
+one of the examples:
 
-<!-- PLACEHOLDER: Insert vulnerable SQL injection code here -->
 ```python
-# TODO: Add vulnerable version with string concatenation queries
+def search_customer_vulnerable(name: str, current_user: User = Depends(get_current_user),
+                               db: Session = Depends(get_session)):
+    print(f"Vulnerable search parameter: {name}")
+
+    # VULNERABLE CODE - Direct string interpolation without sanitization
+    query = text(f"SELECT * FROM customers WHERE full_name LIKE '%{name}%'")
+    print(f"Executing query: {query}")
+
+    result = db.exec(query)
+    rows = result.all()
+
+    # Convert to dictionaries
+    return [dict(row._mapping) for row in rows]
 ```
 
 
 #### Test Case: SQL Injection Attack
 
 **Malicious Payload:**
+
+(insert in search customer field)
 ```sql
-admin'; DROP TABLE users; --
-```
-
-
-**Protection Mechanism:** SQLModel ORM automatically converts the query to a prepared statement:
-```sql
-SELECT * FROM users WHERE username = ? -- Parameter: "admin'; DROP TABLE users; --"
-```
-
-#### Test Case: Customer Data Manipulation
-
-**Malicious Payload:**
-```sql
-John'; DELETE FROM customers; --
+' OR '1'='1
 ```
 
 **Database Connection Security (`Server/db/session.py`):**
@@ -329,7 +338,6 @@ def get_session():
 **Security Mechanisms:**
 - **Automatic Parameterization**: SQLModel ORM converts all queries to prepared statements by design
 - **Type Safety**: Pydantic models enforce strict data typing preventing type confusion attacks
-- **Connection Pooling**: Prevents connection exhaustion and ensures proper resource management
 - **Context Management**: Database sessions are properly closed preventing connection leaks
 
 ### Additional Security Implementations
@@ -388,6 +396,8 @@ The system provides comprehensive REST API documentation with automatic OpenAPI/
 | GET | `/api/v1/customers/{id}` | Get specific customer information by customer ID |
 | PUT | `/api/v1/customers/{id}` | Update existing customer information and service plan |
 | DELETE | `/api/v1/customers/{id}` | Remove customer record from the system |
+| GET | `/api/v1/customers/search/{name}` | Search customers by name with input sanitization and validation |
+| GET | `/api/v1/customers/search-vulnerable/{name}` | Search customers by name - vulnerable endpoint for security demonstrations |
 | **Service Plans** |
 | GET | `/api/v1/plans` | Retrieve all available internet service plans with pricing and speeds |
 
