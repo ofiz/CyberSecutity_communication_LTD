@@ -1,11 +1,12 @@
 import os
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
 from dotenv import load_dotenv
 from services import api_client as api  # ensure services/__init__.py exists
 import yaml
 import hashlib
 import json
 load_dotenv()
+
 
 
 def get_password_requirements():
@@ -162,6 +163,7 @@ def create_app():
             session["login_attempts"][username] = 0
 
             if data.get("access_token"):
+                session["access_token"] = data.get("access_token")
                 session["token_expires"] = data.get("expires_in", 1800)  # 30 minutes default
                 session["remember_me"] = data.get("remember_me", False)
 
@@ -200,6 +202,7 @@ def create_app():
     @app.get("/logout")
     def logout():
         api.logout()
+        session.pop("access_token", None)
         session.clear()
         flash("Logged out", "info")
         return redirect(url_for("login_form"))
@@ -466,7 +469,63 @@ def create_app():
         plans_list = api.list_plans()
         return render_template("plans.html", plans=plans_list)
 
+    @app.route('/search-customer')
+    def search_customer_page():
+        if 'username' not in session:
+            return redirect(url_for('login_form'))
+        return render_template('search_customer.html')
+
+    @app.route('/search-customer-api/<name>', methods=['POST'])
+    def search_customer_api(name):
+        if 'username' not in session:
+            return jsonify({'error': 'Unauthorized'}), 401
+
+        try:
+            import requests
+            server_url = "http://app:8000"
+
+            # Try to get token from session first
+            token = session.get('access_token') or session.get('token')
+
+            # If no token in session, try to get from request body
+            if not token:
+                data = request.get_json()
+                token = data.get('token') if data else None
+
+            if not token:
+                return jsonify({'error': 'No authentication token found'}), 401
+
+            headers = {
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {token}'
+            }
+
+            print(f"DEBUG: Making request to {server_url}/api/v1/customers/search/{name}")
+            print(f"DEBUG: Token exists: {bool(token)}")
+            print(f"DEBUG: Token starts with: {token[:20] if token else 'None'}...")
+
+            response = requests.get(f"{server_url}/api/v1/customers/search/{name}", headers=headers)
+
+            print(f"DEBUG: Response status: {response.status_code}")
+
+            if response.status_code == 200:
+                customers = response.json()
+                print(f"DEBUG: Found {len(customers)} customers")
+                return jsonify(customers)
+            else:
+                print(f"DEBUG: Error response: {response.text}")
+                return jsonify(
+                    {'error': f'Server error: {response.status_code}',
+                     'details': response.text}), response.status_code
+
+        except Exception as e:
+            print(f"DEBUG: Exception occurred: {str(e)}")
+            return jsonify({'error': str(e)}), 500
+
+
         # Single Customer details page - for XSS stored presentation:
+
+
 
     @app.get("/customers/<int:customer_id>")
     def customer_detail(customer_id):

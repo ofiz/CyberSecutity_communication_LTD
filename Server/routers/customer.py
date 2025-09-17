@@ -148,3 +148,16 @@ def delete_customer(customer_id: int, db: Session = Depends(get_session)):
     db.delete(cust)
     db.commit()
     return {"deleted": customer_id}
+
+@router.get("/search/{name}", response_model=List[Customer])
+def search_customer_by_name(name: str, current_user: User = Depends(get_current_user),
+                            db: Session = Depends(get_session)):
+    sanitized_name = sanitize_input(name)
+    if not sanitized_name:
+        raise HTTPException(status_code=400, detail="Name cannot be empty")
+
+    customers = db.exec(
+        select(Customer).where(Customer.full_name.ilike(f"%{sanitized_name}%"))
+    ).all()
+
+    return customers
