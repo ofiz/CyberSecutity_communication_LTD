@@ -8,10 +8,8 @@ Run as:  python -m Server.db.init_db   (from project root)
 from datetime import datetime
 import hmac, hashlib, os as os_module
 from typing import List
-
 from sqlmodel import Session, select
 
-# --- Relative imports within the package ---
 from .session import engine, init_db
 from .models.user import User
 from .models.password import Password
@@ -71,7 +69,7 @@ def create_sample_customers(session: Session, plans: List[Plan]) -> None:
     session.commit()
 
 def main() -> None:
-    print("🚀 Initializing CommunicationLTD database")
+    print("Initializing CommunicationLTD database")
     setup_password_validation()
     init_db()
 
@@ -81,7 +79,7 @@ def main() -> None:
         plans = session.exec(select(Plan)).all()
         create_sample_customers(session, plans)
 
-    print("✅ Database initialization completed")
+    print("Database initialization completed")
 
 if __name__ == "__main__":
     main()

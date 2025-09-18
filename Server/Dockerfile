@@ -45,7 +45,6 @@ ENV SMTP_PORT=587
 ENV USE_TLS=true
 ENV SENDER_EMAIL=noreply@communicationltd.com
 ENV SENDER_NAME="Communication LTD"
-# ENV SENDER_PASSWORD=your_email_app_password  # Set this in docker-compose.yml
 
 # Create non-root user for security
 RUN adduser -D -s /bin/sh appuser && \

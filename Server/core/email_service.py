@@ -141,7 +141,7 @@ Communication LTD Support Team
             else:
                 # For development/testing - log the token instead
                 logger.info(f"[DEV MODE] Password reset token for {recipient_email}: {reset_token}")
-                print(f"🔐 Password reset token for {recipient_email}: {reset_token}")
+                print(f"Password reset token for {recipient_email}: {reset_token}")
                 return True
 
         except Exception as e:
@@ -149,7 +149,7 @@ Communication LTD Support Team
             # In development mode, still log the token for testing
             if not self.sender_password:
                 logger.info(f"[DEV MODE] Password reset token for {recipient_email}: {reset_token}")
-                print(f"🔐 Password reset token for {recipient_email}: {reset_token}")
+                print(f"Password reset token for {recipient_email}: {reset_token}")
             return False
 
     def send_welcome_email(self, recipient_email: str, username: str) -> bool:
@@ -239,7 +239,7 @@ Communication LTD Team
                 return True
             else:
                 logger.info(f"[DEV MODE] Welcome email for {username} ({recipient_email})")
-                print(f"📧 Welcome email sent to {username} ({recipient_email})")
+                print(f"Welcome email sent to {username} ({recipient_email})")
                 return True
 
         except Exception as e:

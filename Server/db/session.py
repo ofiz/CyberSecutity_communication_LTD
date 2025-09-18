@@ -32,7 +32,7 @@ def _wait_for_db_once() -> None:
 def init_db(retries: int = 12, backoff_sec: int = 2) -> None:
     """
     Wait for the DB to be reachable, then create all tables.
-    Retries with exponential backoff (total ~80s by default).
+    Retries with exponential backoff.
     """
     attempt = 0
     delay = backoff_sec

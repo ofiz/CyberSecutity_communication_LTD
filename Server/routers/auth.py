@@ -125,7 +125,6 @@ class ResetPasswordIn(BaseModel):
             raise ValueError("Password does not meet complexity requirements")
         return v
 
-# Parameterized queries for user existence checks prevent SQL injection attacks
 
 @router.post("/register")
 def register(data: RegisterIn, background_tasks: BackgroundTasks, db: Session = Depends(get_session)):
@@ -178,7 +177,6 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_session)):
             detail="Account is temporarily locked due to multiple failed login attempts"
         )
 
-    # --- Verify password ---
     # --- Verify password ---
     if verify_password(data.password, pwd.password_hash, pwd.password_salt):
         # ---  Check if current password meets current policy ---

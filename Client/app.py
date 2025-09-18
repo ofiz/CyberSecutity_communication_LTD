@@ -1,7 +1,7 @@
 import os
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
 from dotenv import load_dotenv
-from services import api_client as api  # ensure services/__init__.py exists
+from services import api_client as api
 import yaml
 import hashlib
 import json
@@ -121,7 +121,6 @@ def create_app():
 
     @app.get("/dashboard")
     def dashboard():
-        #customers = []
         if not session.get("username"):
             return redirect(url_for("login_form"))
         try:
@@ -244,7 +243,7 @@ def create_app():
             flash("Passwords do not match", "danger")
             return render_template("register.html", password_requirements=current_requirements or password_requirements)
 
-        # NEW: Validate password against CURRENT configuration
+        # Validate password against CURRENT configuration
         is_valid, validation_errors = validate_password_client_side(password,
                                                                     current_requirements or password_requirements)
         if not is_valid:
@@ -310,7 +309,7 @@ def create_app():
             return render_template("change_password.html",
                                    password_requirements=current_requirements or password_requirements)
 
-        # NEW: Validate password against CURRENT configuration
+        # Validate password against CURRENT configuration
         is_valid, validation_errors = validate_password_client_side(new, current_requirements or password_requirements)
         if not is_valid:
             error_message = f"Password does not meet current requirements: {'; '.join(validation_errors)}"
@@ -363,7 +362,7 @@ def create_app():
         new = request.form.get("new_password", "")
         confirm = request.form.get("confirm_password", "")
 
-        # NEW: Check if all fields are empty (initial page load/redirect)
+        # Check if all fields are empty (initial page load/redirect)
         if not email and not token and not new and not confirm:
             return redirect(url_for("reset_password_form"))
 
@@ -393,7 +392,7 @@ def create_app():
             return render_template("reset_password.html",
                                    password_requirements=current_requirements or password_requirements)
 
-        # NEW: Validate password against CURRENT configuration
+        # Validate password against CURRENT configuration
         is_valid, validation_errors = validate_password_client_side(new, current_requirements or password_requirements)
         if not is_valid:
             error_message = f"Password does not meet current requirements: {'; '.join(validation_errors)}"
@@ -428,7 +427,7 @@ def create_app():
         email = request.form.get("email", "").strip()
         phone = request.form.get("phone", "").strip()
 
-        # NEW: read plan_id from the form and convert to int or None
+        # read plan_id from the form and convert to int or None
         plan_id_raw = request.form.get("plan_id", "").strip()
         plan_id = int(plan_id_raw) if plan_id_raw.isdigit() else None
 
@@ -524,9 +523,6 @@ def create_app():
 
 
         # Single Customer details page - for XSS stored presentation:
-
-
-
     @app.get("/customers/<int:customer_id>")
     def customer_detail(customer_id):
         if not session.get("username"):

@@ -186,7 +186,7 @@ def reset_password(email, token, new_password):
         except Exception:
             detail = ""
 
-        # Handle FastAPI validation errors (422 list of errors)
+        # Handle FastAPI validation errors
         if r.status_code == 422:
             if isinstance(detail, list):
                 # Extract validation error messages

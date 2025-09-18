@@ -73,13 +73,10 @@
                 <td>
                   <div class="d-flex align-items-center">
                     <i class="bi bi-person-circle text-primary me-2"></i>
-                    <!-- fallback: prefer full_name, else name, else 'Undefined' -->
                      <strong>
                        <a href="{{ url_for('customer_detail', customer_id=customer.id) }}" class="text-decoration-none">
                         {{ customer.full_name or customer.name or 'Undefined' }}
                     </a>
-
-<!--                      {{ customer.full_name or customer.name or 'Undefined' }}-->
                     </strong>
                   </div>
                 </td>

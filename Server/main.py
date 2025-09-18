@@ -19,9 +19,9 @@ async def lifespan(app: FastAPI):
     try:
         seed_plans()
     except Exception as e:
-        print(f"❌ Error seeding plans: {e}")
+        print(f"Error seeding plans: {e}")
     else:
-        print("✅ Plans check/seed completed.")
+        print("Plans check/seed completed.")
 
     yield
 
@@ -51,7 +51,6 @@ async def security_headers(request: Request, call_next):
     res.headers["Referrer-Policy"] = "no-referrer"
     res.headers["X-XSS-Protection"] = "1; mode=block"
 
-    # CSP מותאם לSwagger UI
     if request.url.path == "/docs":
         res.headers["Content-Security-Policy"] = (
             "default-src 'self'; "

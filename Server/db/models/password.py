@@ -20,8 +20,8 @@ class Password(SQLModel, table=True):
     user_id: int = Field(foreign_key="users.id", nullable=False)
 
     # Password material (hex-encoded)
-    password_hash: str = Field(sa_column=Column(String(64), nullable=False))    # SHA-256 hex = 64 chars
-    password_salt: str = Field(sa_column=Column(String(64), nullable=False))    # 32 bytes hex = 64 chars
+    password_hash: str = Field(sa_column=Column(String(64), nullable=False))
+    password_salt: str = Field(sa_column=Column(String(64), nullable=False))
 
     # Lockout mechanism
     failed_logins: int = Field(default=0, sa_column=Column(Integer, default=0))

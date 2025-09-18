@@ -14,7 +14,6 @@ from ..db.models.user_event import UserEvent, UserEventType
 
 
 # ------------ Password hashing (HMAC-SHA256 + Salt) ------------
-
 def hash_password(password: str, salt: Optional[bytes] = None) -> tuple[str, str]:
     """
     Hash the password using HMAC-SHA256 with a per-user random salt.

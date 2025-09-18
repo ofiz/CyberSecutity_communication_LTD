@@ -4,7 +4,7 @@ from pathlib import Path
 import os
 from typing import Tuple, List, Dict, Optional
 
-# Module-level state with sensible defaults to avoid import errors
+# Module level state with sensible defaults to avoid import errors
 password_config: Dict = {}
 regex: Optional[re.Pattern] = None
 
