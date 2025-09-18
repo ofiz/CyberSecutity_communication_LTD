@@ -163,8 +163,8 @@ Communication_LTD/
 
 ```bash
 # Clone the repository
-git clone <repository-url> #to run the unsecure version clone this: git clone <unsecured_repository-url>
-cd Communication_LTD
+git clone <https://github.com/0merD/CommunicationLTD_Secure> #to run the unsecure version clone this: git clone <https://github.com/0merD/CommunicationLTD_Secure>
+cd CommunicationLTD_Secure
 
 ```
 
@@ -295,30 +295,82 @@ These database operations use SQLModel ORM's automatic parameterized queries to 
 one of the examples:
 
 ```python
-def search_customer_vulnerable(name: str, current_user: User = Depends(get_current_user),
-                               db: Session = Depends(get_session)):
-    print(f"Vulnerable search parameter: {name}")
+def @router.get("/search-vulnerable/{name}")
+def search_customer_vulnerable(name: str, current_user: User = Depends(get_current_user)):
+    try:
+        with insecure_connection.cursor() as db:
 
-    # VULNERABLE CODE - Direct string interpolation without sanitization
-    query = text(f"SELECT * FROM customers WHERE full_name LIKE '%{name}%'")
-    print(f"Executing query: {query}")
+            query = f"SELECT * FROM customers WHERE full_name LIKE '{name}'"
+            print(f"Executing query: {query}")
 
-    result = db.exec(query)
-    rows = result.all()
+            db.execute(query)
+            results = db.fetchall()
+            sleep(0.01)
+            return results
 
-    # Convert to dictionaries
-    return [dict(row._mapping) for row in rows]
+    except MySQLError as e:
+        print(f"SQL error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"SQL error: {str(e)}")
 ```
 
+```python
+@router.post("/login")
+def login(data: LoginIn, request: Request, db: Session = Depends(get_session)):
+    ip = request.client.host if request.client else None
+
+    try:
+        query = f"SELECT * FROM users WHERE username = '{data.username}'"
+        print(f"Executing query: {query}")
+
+        with insecure_connection.cursor() as cursor:
+            cursor.execute(query)
+        user = cursor.fetchone()
+        sleep(0.2)
+        if not user:
+            raise HTTPException(status_code=400, detail="User not found")
+    except MySQLError as e:
+        print(f"MySQL Error: {e}")
+        raise HTTPException(status_code=500, detail=f"SQL Error: {e}")
+```
+
+
+
+```python
+@router.post("/register")
+def register(data: RegisterIn, background_tasks: BackgroundTasks, db: Session = Depends(get_session)):
+    try:
+        query = f"SELECT * FROM users WHERE username = '{data.username}'"
+        print(f"Executing query: {query}")
+        with insecure_connection.cursor() as cursor:
+            cursor.execute(query)
+        result = cursor.fetchone()
+        sleep(0.1)
+        if result:
+            raise HTTPException(status_code=400, detail="Username already taken")
+
+        query = f"SELECT * FROM users WHERE email = '{data.email}'"
+        print(f"Executing query: {query}")
+        with insecure_connection.cursor() as cursor:
+            cursor.execute(query)
+        result = cursor.fetchone()
+        sleep(0.1)
+        if result:
+            raise HTTPException(status_code=400, detail="Email already exists")
+    except MySQLError as e:
+        print(f"MySQL Error: {e}")
+        raise HTTPException(status_code=500, detail=f"SQL Error: {e}")
+
+```
 
 #### Test Case: SQL Injection Attack
 
 **Malicious Payload:**
 
-(insert in search customer field)
+(insert in search customer/login/register field)
 ```sql
-' OR '1'='1
+ test'; SET FOREIGN_KEY_CHECKS = 0; DROP TABLE plans; -- .
 ```
+
 
 **Database Connection Security (`Server/db/session.py`):**
 ```python
